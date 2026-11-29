@@ -18,8 +18,8 @@ importers:
         specifier: ^17.0.35
         version: 17.0.35
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -49,8 +49,8 @@ importers:
         specifier: ^1.0.0
         version: link:../shared-types
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.8.1'
         version: 2.9.1
@@ -71,8 +71,8 @@ importers:
         specifier: <1.65 >=1.64.1
         version: 1.64.1
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.8.1'
         version: 2.9.1
@@ -100,8 +100,8 @@ importers:
         specifier: ^1.3.2
         version: 1.3.2(@types/bluebird@3.5.42)(@types/node@26.6.11)(debug@4.4.3(supports-color@7.2.0))(ts-toolbelt@9.6.0)
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.8.1'
         version: 2.9.1
@@ -112,8 +112,8 @@ importers:
         specifier: ^1.0.0
         version: link:../shared-types
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.8.1'
         version: 2.9.1
@@ -147,8 +147,8 @@ importers:
         specifier: ^1.65.1
         version: 1.65.1
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.9.1'
         version: 2.9.1
@@ -165,14 +165,14 @@ importers:
         specifier: ^1.0.8
         version: 1.0.8
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.8.1'
         version: 2.9.1
       upath2:
-        specifier: ^3.1.27
-        version: 3.1.27(ts-toolbelt@9.6.0)
+        specifier: ^3.1.28
+        version: 3.1.28(ts-toolbelt@9.6.0)
     devDependencies:
       playwright:
         specifier: ^1.65.1
@@ -184,8 +184,8 @@ importers:
         specifier: ^1.0.0
         version: link:../shared-types
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.9.1'
         version: 2.9.1
@@ -209,8 +209,8 @@ importers:
         specifier: ^1.0.0
         version: link:../@lazy-playwright/shared-types
       '@ts-type/is-array':
-        specifier: ^1.0.23
-        version: 1.0.23(ts-toolbelt@9.6.0)
+        specifier: ^1.0.25
+        version: 1.0.25(ts-toolbelt@9.6.0)
       cache-path:
         specifier: ^4.0.25
         version: 4.0.25(ts-toolbelt@9.6.0)
@@ -221,8 +221,8 @@ importers:
         specifier: ^3.3.3
         version: 3.3.3
       find-up-paths:
-        specifier: ^1.0.23
-        version: 1.0.23(ts-toolbelt@9.6.0)
+        specifier: ^1.0.24
+        version: 1.0.24(ts-toolbelt@9.6.0)
       fs-stat:
         specifier: ^1.0.31
         version: 1.0.31
@@ -230,14 +230,14 @@ importers:
         specifier: ^1.0.0
         version: link:../lazy-playwright-impl
       path-in-dir:
-        specifier: ^1.0.15
-        version: 1.0.15(ts-toolbelt@9.6.0)
+        specifier: ^1.0.16
+        version: 1.0.16(ts-toolbelt@9.6.0)
       path-is-same:
-        specifier: ^1.0.32
-        version: 1.0.32(ts-toolbelt@9.6.0)
+        specifier: ^1.0.33
+        version: 1.0.33(ts-toolbelt@9.6.0)
       path-parents:
-        specifier: ^1.0.39
-        version: 1.0.39(ts-toolbelt@9.6.0)
+        specifier: ^1.0.40
+        version: 1.0.40(ts-toolbelt@9.6.0)
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
@@ -248,8 +248,8 @@ importers:
         specifier: '>=2.9.1'
         version: 2.9.1
       upath2:
-        specifier: ^3.1.27
-        version: 3.1.27(ts-toolbelt@9.6.0)
+        specifier: ^3.1.28
+        version: 3.1.28(ts-toolbelt@9.6.0)
       yargs:
         specifier: ^18.2.0
         version: 18.2.0
@@ -311,14 +311,14 @@ importers:
         specifier: ^1.65.1
         version: 1.65.1
       ts-type:
-        specifier: ^3.0.21
-        version: 3.0.21(ts-toolbelt@9.6.0)
+        specifier: ^3.0.23
+        version: 3.0.23(ts-toolbelt@9.6.0)
       tslib:
         specifier: '>=2.9.1'
         version: 2.9.1
       upath2:
-        specifier: ^3.1.27
-        version: 3.1.27(ts-toolbelt@9.6.0)
+        specifier: ^3.1.28
+        version: 3.1.28(ts-toolbelt@9.6.0)
 
 packages:
 
@@ -373,11 +373,8 @@ packages:
   '@lazy-node/is-writeable-path@1.0.23':
     resolution: {integrity: sha512-1G0kvEy0grn+zAtMoMouBKctjrTKD8V2KNVkwDm5PG4sWFSKxql55iJoqk9sXtLcnNuUFJYv/Z9VVkXZkFd0Fg==}
 
-  '@lazy-node/types-path@1.0.3':
-    resolution: {integrity: sha512-5Bnl5s5jh7o14i0oa7gj+Y0fDLIlri3+KVZmv4gk0OFGuOrOEmWBBCI9ky3Syip5g/yPHZdfa+WO5BVJMUpMdw==}
-
-  '@lazy-node/types-path@1.0.5':
-    resolution: {integrity: sha512-6KqL/DG3iesG8sHF6vtf2McYvPRTBcBAy/M+Cof4zYWEj7G5aC9TY9dHerVuGTRNncv18OaRCxr++vGShcjAgg==}
+  '@lazy-node/types-path@1.0.6':
+    resolution: {integrity: sha512-2Dw0yorm19vLR+LlIaCIBBRldQRAKn8TeXCLNxsPJqLBYf/cIgyVtQp9ztuSPylceI1b5eyXdtt/aHEMjIEabg==}
 
   '@lazy-num/parse-number-string@1.0.1':
     resolution: {integrity: sha512-ktfUeOjk81LK2nbNPv8+dO9dRiSgk32EKudsWchh3TnzxiPAa8kHfdtIdBJi1OoRUlZ6nP+3I/2q3hh5CTWMow==}
@@ -406,8 +403,8 @@ packages:
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
     engines: {node: '>=10'}
 
-  '@ts-type/is-array@1.0.23':
-    resolution: {integrity: sha512-gWNyhHddLOBSl0AbXPQQUI3wExaX1rtjR+Qlt0+HpCRU81ud7tbd6Rycs3eST69fm+7MpbYrdS4O6JoMFjCEyg==}
+  '@ts-type/is-array@1.0.25':
+    resolution: {integrity: sha512-r556EJIo7EEXUB3AVuSpVVD2vchvqxkkwpEXqs5WaY+3WMalxYth+wEjLg7oPtxTsbR5Sd9PctlR4m22UsqPSw==}
 
   '@ts-type/package-dts@3.0.17':
     resolution: {integrity: sha512-LN/WSj6NpCHkb6ULKGzQq9uMScJRocSrzrVswBduxr81meFbXMo0XYP6PrSYYK/3vYwwf2TFlDN3xUd2YGEs7Q==}
@@ -814,11 +811,8 @@ packages:
     resolution: {integrity: sha512-YsGpe3WHLK8ZYi4tWDg2Jy3ebRz2rXowDxnld4bkQB00cc/1Zw9AWnC0i9ztDJitivtQvaI9KaLyKrc+hBW0yg==}
     engines: {node: '>=8'}
 
-  find-up-paths@1.0.20:
-    resolution: {integrity: sha512-zTuta8Xfr4b5tFwUjhlNV0D4eft4xryf+kjuXkbvRrnO7BWqiZdz0jXIX64ANhq5d1rhNJs6i0qzVkM5DoLZtw==}
-
-  find-up-paths@1.0.23:
-    resolution: {integrity: sha512-r+FJGeFPetCJ2YH6LsbSiL2F0X8znMTsozeQEB+1+CzsEl8lZAtRWFoh3BkFTgLRNcHIdjC5e9pULTVO0uzeEQ==}
+  find-up-paths@1.0.24:
+    resolution: {integrity: sha512-cUCrQCttCelQrx23MUr9EogEUx0gh0Qsd01LIkH5h2mvBdFosF6f50IkHreFv99mW245B0fS/SirEGBT2//v1g==}
 
   find-up@5.0.0:
     resolution: {integrity: sha512-78/PXT1wlLLDgTzDs7sjq9hzz0vXD+zn+7wypEe4fXQxCmdmqfGsEPQxmiCSQI3ajFV91bVSsvNtrJRiW6nGng==}
@@ -838,9 +832,6 @@ packages:
   fs-extra@11.4.1:
     resolution: {integrity: sha512-KYAb4c9BJQI6QqGKthV68OHe0badztdXJWKo0WtBA9IuCFPTKvE5ZdUBglP833aMjhaSPNO4A5j/EkzZtGlKjA==}
     engines: {node: '>=14.14'}
-
-  fs-stat@1.0.29:
-    resolution: {integrity: sha512-o5UR4iPSeP3yHv5W+me1yFZdNe0Z9xfI4lJOwL8eB3/EnHD5HqHUqRbtaAW/yggQHXX4RC7D8i/pW7UWEU3JMw==}
 
   fs-stat@1.0.31:
     resolution: {integrity: sha512-jEifY6VGiHfagUCJ0NTymcZDnoHq41G1v0aAGEvfVvdRsU2o91tBYAmiUyNffE0yiHNreRlDyfa0hU6/Plz/UA==}
@@ -1081,44 +1072,32 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  path-dir-normalize@1.0.35:
-    resolution: {integrity: sha512-UZWV+zlxEWbp6C3lpBtEwxxd1By9s5sDfGhHFX4cySwG2DkR/cIR4yIj5n3/AgP6NP0gVvrsvZ2yyy3y0uEebw==}
+  path-dir-normalize@1.0.36:
+    resolution: {integrity: sha512-Bx3vlOB4lGVC3yDMXw7G++RFhiAKFDL9yhM3XgvPFLCdOrIT4F5LLlXLlkHAEFS40GIGVSH7t6Sq8QPBOeap0w==}
 
   path-exists@4.0.0:
     resolution: {integrity: sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==}
     engines: {node: '>=8'}
 
-  path-in-dir@1.0.15:
-    resolution: {integrity: sha512-NHo2BANpPO7O7nbcTjonCGEiTKYp97A5hDSTt2M5ZWX81WMRsYPxXn7FP3k443N+szu0gBw8yyZf+s8VKcNsXg==}
-
-  path-is-network-drive@1.0.24:
-    resolution: {integrity: sha512-sux7NWiMq/ul8EEQTQbdM1m/zr+Rrq11/P9tEBgxMgTnVHS8f54tQm0kfrTxkvPNg/OVkRjHNgSia5VxnawOZg==}
+  path-in-dir@1.0.16:
+    resolution: {integrity: sha512-txKZuq0amhdUkKLRx5awVCalAorXJ5b6/MSH8uTWS+97EcI7NU+kbX7MNJjIa7fPyPtuzA9XvmGXj4PRk23BJA==}
 
   path-is-network-drive@1.0.26:
     resolution: {integrity: sha512-7S3lYeqz8XR0tweOJPxvmjpIWqR0qaOScAc+3jnEdVcGmFtJSSa2bsvGlluodU6T67SdXCulA0QkdlSS8ti0vQ==}
 
-  path-is-same@1.0.29:
-    resolution: {integrity: sha512-9YQfgkPIbiEC24XhFjILOp2BvqXMFfgu5up9MdHNUQFnPVG31BzTiPv4O8bv4DCnpPg8pHXVpPkfopnAcvHoFw==}
-
-  path-is-same@1.0.32:
-    resolution: {integrity: sha512-fZgaYgOizTtsFiNYGLVfyNfM6LveUgdbbGyhF7XVkopRKmTo4joJ88B0XgdgIF4asmcCJDAP4EXQksX6BWZtjA==}
+  path-is-same@1.0.33:
+    resolution: {integrity: sha512-vnWDeRqMe4hU3DdBZ2Nkxcp1Kw7MniXhU/d4mu7KhY4Ej6Kl7/h18ytdJtb92ENfZOitzLc0K3cS8s7QGsCWpg==}
 
   path-key@3.1.1:
     resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
     engines: {node: '>=8'}
 
-  path-parents@1.0.36:
-    resolution: {integrity: sha512-i3vJxaSsfsd9D8FTjs5TepXEhNYcKp/FxBhCx5UeiEJzwLlPVPZ/Ie7qzcRNuvSfX5CJ+2W9QVbyJDgUIbAFHA==}
-
-  path-parents@1.0.39:
-    resolution: {integrity: sha512-Qn8s0YR1YTOsFkJh3ihRuJQ8VEFwsyh1Esi3a3WzDeqXnPsqNg2u7Ydu5UVoqPHr3cfkyeCH3jx3oBAwpCmpKw==}
+  path-parents@1.0.40:
+    resolution: {integrity: sha512-jqCMN/eMi+b/YWBnVFxxZ7sVKye4SYrjXVFV1hE/vJs7Vnx0SGlP+YWpEUSvXI+qiZjRywNVpEaJPg2U9/1ZaA==}
 
   path-scurry@2.0.2:
     resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
     engines: {node: 18 || 20 || >=22}
-
-  path-strip-sep@1.0.21:
-    resolution: {integrity: sha512-V5Lvyhx0fE6/wEk/YseTtoRQIaD32cepnzrQ1b3kOzOxxDoSglry8IZ1b6LPObIeIbpC0+i9ygUsBNhkOttQKw==}
 
   path-strip-sep@1.0.23:
     resolution: {integrity: sha512-yjCslRDPrhqPNeif15Zjo7yGzwyAuw8IBQef0eQixXYhPeZ7fLoZT3nZh3+a7VFX5oZEzQ2inYIN2ZshfXuCTw==}
@@ -1270,8 +1249,8 @@ packages:
       '@types/node': '*'
       ts-toolbelt: ^9.6.0
 
-  ts-type@3.0.21:
-    resolution: {integrity: sha512-lJhnfmCN1mffL0wGFVkWjdbPODevNNBsVaii9JG5EGLTud2OQshIV4N9hBt9gW8GHxzBROtG2sMz7hS+2S3uYg==}
+  ts-type@3.0.23:
+    resolution: {integrity: sha512-KC+uekk7f8tJFNwCJCD6crXXf3nOp2bh/J8SxpKluYbTL8IuhsILDi74s2ScH4Fp/SCvh01gxlVs2KzQhyYLpQ==}
     peerDependencies:
       ts-toolbelt: ^9.6.0
 
@@ -1304,11 +1283,8 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
-  upath2@3.1.25:
-    resolution: {integrity: sha512-fPfgMpV+E3tcLMOdeJzQihp8D06q6Ro97gSdyMMNBoQg/w7LcLqf0+TiFvYdJzcxu02OMDM3nnTdl8EIFHfnBw==}
-
-  upath2@3.1.27:
-    resolution: {integrity: sha512-ZPvSA30YzoTOmJb3hWkqe+S1a4W3i+VZ1P+AMgYhNp6z4uwuLqHeJx+lDS4+S+o6IQorSIe2GVXX+XeoQaEzCA==}
+  upath2@3.1.28:
+    resolution: {integrity: sha512-WxWarH695YubevOM1NMxsAPg17zz1wsAMe3R1Mxft3yfeOCyUVC59XAegXy6X+jslyCjIRtuyk+nFx0D1kpJjA==}
 
   update-browserslist-db@1.3.4:
     resolution: {integrity: sha512-t8wonIOdQyOjtPd2VktlBu6QjTVTks6v8bSi7kd0r2Vll8TK1JYDZtRRdbmCHOAMphkZgrzK+L+vXK4pyZ8t4A==}
@@ -1428,18 +1404,10 @@ snapshots:
     dependencies:
       fs-stat: 1.0.31
 
-  '@lazy-node/types-path@1.0.3(ts-toolbelt@9.6.0)':
+  '@lazy-node/types-path@1.0.6(ts-toolbelt@9.6.0)':
     dependencies:
       '@types/node': 26.6.11
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
-      tslib: 2.9.1
-    transitivePeerDependencies:
-      - ts-toolbelt
-
-  '@lazy-node/types-path@1.0.5(ts-toolbelt@9.6.0)':
-    dependencies:
-      '@types/node': 26.6.11
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
+      ts-type: 3.0.23(ts-toolbelt@9.6.0)
       tslib: 2.9.1
     transitivePeerDependencies:
       - ts-toolbelt
@@ -1466,16 +1434,16 @@ snapshots:
 
   '@sindresorhus/is@4.6.0': {}
 
-  '@ts-type/is-array@1.0.23(ts-toolbelt@9.6.0)':
+  '@ts-type/is-array@1.0.25(ts-toolbelt@9.6.0)':
     dependencies:
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
+      ts-type: 3.0.23(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
   '@ts-type/package-dts@3.0.17(ts-toolbelt@9.6.0)':
     dependencies:
       '@types/semver': 7.8.0
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
+      ts-type: 3.0.23(ts-toolbelt@9.6.0)
       tslib: 2.9.1
     transitivePeerDependencies:
       - ts-toolbelt
@@ -1593,10 +1561,10 @@ snapshots:
       '@ts-type/package-dts': 3.0.17(ts-toolbelt@9.6.0)
       err-code: 3.0.1
       find-yarn-workspace-root2: 1.2.61(ts-toolbelt@9.6.0)
-      path-is-same: 1.0.29(ts-toolbelt@9.6.0)
+      path-is-same: 1.0.33(ts-toolbelt@9.6.0)
       pkg-dir: 5.0.0
       tslib: 2.9.1
-      upath2: 3.1.25(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
@@ -1604,9 +1572,9 @@ snapshots:
     dependencies:
       fs-extra: 11.4.1
       sort-object-keys2: 3.0.10
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
+      ts-type: 3.0.23(ts-toolbelt@9.6.0)
       tslib: 2.9.1
-      upath2: 3.1.25(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
@@ -1629,15 +1597,15 @@ snapshots:
       '@yarn-tool/get-paths-by-type': 2.0.30(ts-toolbelt@9.6.0)
       pkg-dir: 5.0.0
       tslib: 2.9.1
-      upath2: 3.1.25(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
   '@yarn-tool/ws-find-up-paths@1.0.35(ts-toolbelt@9.6.0)':
     dependencies:
       '@yarn-tool/find-root': 2.0.37(ts-toolbelt@9.6.0)
-      find-up-paths: 1.0.20(ts-toolbelt@9.6.0)
-      path-parents: 1.0.36(ts-toolbelt@9.6.0)
+      find-up-paths: 1.0.24(ts-toolbelt@9.6.0)
+      path-parents: 1.0.40(ts-toolbelt@9.6.0)
       tslib: 2.9.1
     transitivePeerDependencies:
       - ts-toolbelt
@@ -1664,7 +1632,7 @@ snapshots:
     dependencies:
       deep-eql: 4.0.0
       lodash: 4.18.1
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
+      ts-type: 3.0.23(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
@@ -1681,7 +1649,7 @@ snapshots:
   bluebird-allsettled@1.0.8(bluebird@3.7.2)(ts-toolbelt@9.6.0):
     dependencies:
       bluebird: 3.7.2
-      ts-type: 3.0.21(ts-toolbelt@9.6.0)
+      ts-type: 3.0.23(ts-toolbelt@9.6.0)
       tslib: 2.9.1
     transitivePeerDependencies:
       - ts-toolbelt
@@ -1716,7 +1684,7 @@ snapshots:
       hash-sum: 2.0.0
       tmp: 0.2.7
       tslib: 2.9.1
-      upath2: 3.1.27(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
@@ -1910,20 +1878,11 @@ snapshots:
     dependencies:
       to-regex-range: 5.0.1
 
-  find-up-paths@1.0.20(ts-toolbelt@9.6.0):
-    dependencies:
-      fs-extra: 11.4.1
-      fs-stat: 1.0.29
-      path-parents: 1.0.36(ts-toolbelt@9.6.0)
-      tslib: 2.9.1
-    transitivePeerDependencies:
-      - ts-toolbelt
-
-  find-up-paths@1.0.23(ts-toolbelt@9.6.0):
+  find-up-paths@1.0.24(ts-toolbelt@9.6.0):
     dependencies:
       fs-extra: 11.4.1
       fs-stat: 1.0.31
-      path-parents: 1.0.39(ts-toolbelt@9.6.0)
+      path-parents: 1.0.40(ts-toolbelt@9.6.0)
       tslib: 2.9.1
     transitivePeerDependencies:
       - ts-toolbelt
@@ -1938,7 +1897,7 @@ snapshots:
       micromatch: 4.0.8
       pkg-dir: 5.0.0
       tslib: 2.9.1
-      upath2: 3.1.25(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
@@ -1955,10 +1914,6 @@ snapshots:
       graceful-fs: 4.2.11
       jsonfile: 6.2.1
       universalify: 2.0.1
-
-  fs-stat@1.0.29:
-    dependencies:
-      tslib: 2.9.1
 
   fs-stat@1.0.31:
     dependencies:
@@ -2170,61 +2125,42 @@ snapshots:
     dependencies:
       patchright-core: 1.64.3
 
-  path-dir-normalize@1.0.35(ts-toolbelt@9.6.0):
+  path-dir-normalize@1.0.36(ts-toolbelt@9.6.0):
     dependencies:
       path-strip-sep: 1.0.23
       tslib: 2.9.1
-      upath2: 3.1.27(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
   path-exists@4.0.0: {}
 
-  path-in-dir@1.0.15(ts-toolbelt@9.6.0):
+  path-in-dir@1.0.16(ts-toolbelt@9.6.0):
     dependencies:
-      path-dir-normalize: 1.0.35(ts-toolbelt@9.6.0)
+      path-dir-normalize: 1.0.36(ts-toolbelt@9.6.0)
       tslib: 2.9.1
-      upath2: 3.1.27(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
-
-  path-is-network-drive@1.0.24:
-    dependencies:
-      tslib: 2.9.1
 
   path-is-network-drive@1.0.26:
     dependencies:
       tslib: 2.9.1
 
-  path-is-same@1.0.29(ts-toolbelt@9.6.0):
+  path-is-same@1.0.33(ts-toolbelt@9.6.0):
     dependencies:
       tslib: 2.9.1
-      upath2: 3.1.25(ts-toolbelt@9.6.0)
-    transitivePeerDependencies:
-      - ts-toolbelt
-
-  path-is-same@1.0.32(ts-toolbelt@9.6.0):
-    dependencies:
-      tslib: 2.9.1
-      upath2: 3.1.27(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
   path-key@3.1.1: {}
 
-  path-parents@1.0.36(ts-toolbelt@9.6.0):
+  path-parents@1.0.40(ts-toolbelt@9.6.0):
     dependencies:
-      path-is-same: 1.0.29(ts-toolbelt@9.6.0)
+      path-is-same: 1.0.33(ts-toolbelt@9.6.0)
       tslib: 2.9.1
-      upath2: 3.1.25(ts-toolbelt@9.6.0)
-    transitivePeerDependencies:
-      - ts-toolbelt
-
-  path-parents@1.0.39(ts-toolbelt@9.6.0):
-    dependencies:
-      path-is-same: 1.0.32(ts-toolbelt@9.6.0)
-      tslib: 2.9.1
-      upath2: 3.1.27(ts-toolbelt@9.6.0)
+      upath2: 3.1.28(ts-toolbelt@9.6.0)
     transitivePeerDependencies:
       - ts-toolbelt
 
@@ -2232,10 +2168,6 @@ snapshots:
     dependencies:
       lru-cache: 11.5.3
       minipass: 7.1.3
-
-  path-strip-sep@1.0.21:
-    dependencies:
-      tslib: 2.9.1
 
   path-strip-sep@1.0.23:
     dependencies:
@@ -2357,7 +2289,7 @@ snapshots:
       tslib: 2.9.1
       typedarray-dts: 1.0.0
 
-  ts-type@3.0.21(ts-toolbelt@9.6.0):
+  ts-type@3.0.23(ts-toolbelt@9.6.0):
     dependencies:
       '@types/node': 26.6.11
       ts-toolbelt: 9.6.0
@@ -2405,19 +2337,9 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  upath2@3.1.25(ts-toolbelt@9.6.0):
+  upath2@3.1.28(ts-toolbelt@9.6.0):
     dependencies:
-      '@lazy-node/types-path': 1.0.3(ts-toolbelt@9.6.0)
-      '@types/node': 26.6.11
-      path-is-network-drive: 1.0.24
-      path-strip-sep: 1.0.21
-      tslib: 2.9.1
-    transitivePeerDependencies:
-      - ts-toolbelt
-
-  upath2@3.1.27(ts-toolbelt@9.6.0):
-    dependencies:
-      '@lazy-node/types-path': 1.0.5(ts-toolbelt@9.6.0)
+      '@lazy-node/types-path': 1.0.6(ts-toolbelt@9.6.0)
       '@types/node': 26.6.11
       path-is-network-drive: 1.0.26
       path-strip-sep: 1.0.23

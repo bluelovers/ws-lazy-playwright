@@ -49,10 +49,7 @@ function _isStorageRecord<T>(value: unknown): value is IStorageRecord<T>
 /** 區分「檔案不存在（尚未儲存）」與其他真實錯誤，讓只有前者對應無紀錄 */
 function _isNotFoundError(error: unknown): boolean
 {
-	return typeof error === 'object'
-		&& error !== null
-		&& 'code' in error
-		&& error.code === 'ENOENT';
+	return (error as any)?.code === 'ENOENT';
 }
 
 /**
