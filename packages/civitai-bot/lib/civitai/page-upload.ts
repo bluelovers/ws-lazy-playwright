@@ -34,7 +34,9 @@ export async function _readUploadingCount(page: Page): Promise<number>
  * 未達預期但計數已停止成長（穩定）亦回傳當前值，由呼叫端判斷缺漏。
  * 上傳中項目列表（{@link _readUploadingCount}）存在時視為尚未完成，作為輔助訊號延後返回。
  * 等待區計數或上傳中項目數任一變動即視為上傳仍存活，重設穩定視窗並延後 deadline。
- * 等待期間每 5 秒報告一次進度（含上傳中項目數），避免無法區分「仍在上傳」與「已卡死」。
+ * 迴圈內同步判定統一採用 await 後取得的單一時間戳；提前結束時依本輪已報告狀態決定是否補報告。
+ * 所有報告皆附距開始的 elapsed 時間；等待期間每 5 秒報告一次進度（含上傳中項目數），
+ * 避免無法區分「仍在上傳」與「已卡死」。
  */
 export async function waitForUpload(page: Page, baseline: number, needed: number, options?: IMessageOptions): Promise<number>
 {
@@ -42,17 +44,36 @@ export async function waitForUpload(page: Page, baseline: number, needed: number
 	const stableWindow = 5000;
 	const progressInterval = 5000;
 	const target = baseline + needed;
+	const startedAt = Date.now();
 
-	let deadline = Date.now() + timeout;
+	let deadline = startedAt + timeout;
 	let last = baseline;
 	let lastUploading = -1;
-	let stableSince = Date.now();
-	let lastReport = Date.now();
+	let stableSince = startedAt;
+	let lastReport = startedAt;
+
+	/** 本輪是否已輸出進度報告；提前結束時依此決定是否補報告 */
+	let logged = false;
+
+	/** 輸出進度報告（含距開始的 elapsed 時間），並標記本輪已報告 */
+	const logProgress = (uploading: number, now: number): void =>
+	{
+		_logPhase(
+			EnumPostPhase.Upload,
+			options,
+			`waiting: ${last - baseline}/${needed} files, ${uploading} uploading, ${Math.round((deadline - now) / 1000)}s left, elapsed ${Math.round((now - startedAt) / 1000)}s`,
+			'debug'
+		);
+		logged = true;
+	};
 
 	while (Date.now() < deadline)
 	{
 		const current = await _readUploadCount(page);
 		const uploading = await _readUploadingCount(page);
+
+		/** 同步判定統一採用本次 await 後取得的單一時間戳，避免同一輪內各判斷基準不一致 */
+		const now = Date.now();
 
 		/**
 		 * 任一數字變動（等待區計數或上傳中項目數）即視為上傳仍存活，
@@ -62,32 +83,46 @@ export async function waitForUpload(page: Page, baseline: number, needed: number
 		{
 			last = current;
 			lastUploading = uploading;
-			stableSince = Date.now();
-			deadline = Date.now() + timeout;
+			stableSince = now;
+			deadline = now + timeout;
 		}
 
 		/** 上傳中項目列表仍存在時視為尚未完成，即使計數已達預期亦不提前返回 */
-		if (last >= target && uploading === 0) return last - baseline;
+		if (last >= target && uploading === 0)
+		{
+			/** 提前結束：本輪尚未報告時補上最後一次進度報告 */
+			if (!logged) logProgress(uploading, now);
+
+			return last - baseline;
+		}
 
 		/** 每 5 秒報告一次進度：區分「仍在上傳」與「已崩潰/卡死」 */
-		if (Date.now() - lastReport >= progressInterval)
+		if (now - lastReport >= progressInterval)
 		{
-			_logPhase(
-				EnumPostPhase.Upload,
-				options,
-				`waiting: ${last - baseline}/${needed} files, ${uploading} uploading, ${Math.round((deadline - Date.now()) / 1000)}s left`,
-				'debug'
-			);
-			lastReport = Date.now();
+			logProgress(uploading, now);
+			lastReport = now;
 		}
 
 		/** 計數已出現且停止成長、且無上傳中項目：視為上傳結束（缺漏由呼叫端處理） */
-		if (last > baseline && uploading === 0 && Date.now() - stableSince >= stableWindow) return last - baseline;
+		if (last > baseline && uploading === 0 && now - stableSince >= stableWindow)
+		{
+			/** 提前結束：本輪尚未報告時補上最後一次進度報告 */
+			if (!logged) logProgress(uploading, now);
+
+			return last - baseline;
+		}
 
 		await page.waitForTimeout(2000);
+
+		logged = false;
 	}
 
-	_logPhase(EnumPostPhase.Upload, options, `wait deadline reached: ${last - baseline}/${needed} files`, 'debug');
+	_logPhase(
+		EnumPostPhase.Upload,
+		options,
+		`wait deadline reached: ${last - baseline}/${needed} files, elapsed ${Math.round((Date.now() - startedAt) / 1000)}s`,
+		'debug'
+	);
 	return last - baseline;
 }
 
