@@ -16,35 +16,58 @@ export async function _readUploadCount(page: Page): Promise<number>
 }
 
 /**
+ * 讀取上傳中項目列表（`div[aria-label="Uploading"]`）的項目數；未出現時回傳 0。
+ *
+ * 新版站台在上傳期間會顯示逐項進度列表，列表存在即代表尚有項目未完成，
+ * 作為計數穩定判斷的輔助訊號，避免計數已停止成長但上傳仍在進行時提前判定完成。
+ */
+export async function _readUploadingCount(page: Page): Promise<number>
+{
+	return await page.locator('div[aria-label="Uploading"] > div').count().catch(() => 0);
+}
+
+/**
  * 上傳階段：等待上傳計數穩定並回傳本批次實際新增數量
  *
  * 以 `baseline`（本批開始前等待區的既有計數）為基準，需新增 `needed` 張即完成，
  * 避免沿用前一批的計數造成誤判（如 `18/1`）。
  * 未達預期但計數已停止成長（穩定）亦回傳當前值，由呼叫端判斷缺漏。
- * 等待期間每 5 秒報告一次進度，避免無法區分「仍在上傳」與「已卡死」。
+ * 上傳中項目列表（{@link _readUploadingCount}）存在時視為尚未完成，作為輔助訊號延後返回。
+ * 等待區計數或上傳中項目數任一變動即視為上傳仍存活，重設穩定視窗並延後 deadline。
+ * 等待期間每 5 秒報告一次進度（含上傳中項目數），避免無法區分「仍在上傳」與「已卡死」。
  */
 export async function waitForUpload(page: Page, baseline: number, needed: number, options?: IMessageOptions): Promise<number>
 {
-	const deadline = Date.now() + 60000;
+	const timeout = 60000;
 	const stableWindow = 5000;
 	const progressInterval = 5000;
 	const target = baseline + needed;
 
+	let deadline = Date.now() + timeout;
 	let last = baseline;
+	let lastUploading = -1;
 	let stableSince = Date.now();
 	let lastReport = Date.now();
 
 	while (Date.now() < deadline)
 	{
 		const current = await _readUploadCount(page);
+		const uploading = await _readUploadingCount(page);
 
-		if (current !== last)
+		/**
+		 * 任一數字變動（等待區計數或上傳中項目數）即視為上傳仍存活，
+		 * 重設穩定視窗並延後 deadline，避免長批次因中途無靜默期而誤判逾時。
+		 */
+		if (current !== last || uploading !== lastUploading)
 		{
 			last = current;
+			lastUploading = uploading;
 			stableSince = Date.now();
+			deadline = Date.now() + timeout;
 		}
 
-		if (last >= target) return last - baseline;
+		/** 上傳中項目列表仍存在時視為尚未完成，即使計數已達預期亦不提前返回 */
+		if (last >= target && uploading === 0) return last - baseline;
 
 		/** 每 5 秒報告一次進度：區分「仍在上傳」與「已崩潰/卡死」 */
 		if (Date.now() - lastReport >= progressInterval)
@@ -52,14 +75,14 @@ export async function waitForUpload(page: Page, baseline: number, needed: number
 			_logPhase(
 				EnumPostPhase.Upload,
 				options,
-				`waiting: ${last - baseline}/${needed} files, ${Math.round((deadline - Date.now()) / 1000)}s left`,
+				`waiting: ${last - baseline}/${needed} files, ${uploading} uploading, ${Math.round((deadline - Date.now()) / 1000)}s left`,
 				'debug'
 			);
 			lastReport = Date.now();
 		}
 
-		/** 計數已出現且停止成長：視為上傳結束（缺漏由呼叫端處理） */
-		if (last > baseline && Date.now() - stableSince >= stableWindow) return last - baseline;
+		/** 計數已出現且停止成長、且無上傳中項目：視為上傳結束（缺漏由呼叫端處理） */
+		if (last > baseline && uploading === 0 && Date.now() - stableSince >= stableWindow) return last - baseline;
 
 		await page.waitForTimeout(2000);
 	}
