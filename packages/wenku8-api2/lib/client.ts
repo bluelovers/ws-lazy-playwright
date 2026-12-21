@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { millisecondsToSeconds } from 'dayjs-tz-helper';
+import { tzDayjsSafeParse } from 'dayjs-tz-helper';
 import { DEFAULT_STORAGE_ID } from '@lazy-playwright/storage/lib/types';
 import urlencode from 'urlencode3';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
@@ -69,6 +69,9 @@ export interface IWenku8SearchOptions
 /** 書訊與章節列表兩請求間的緩衝毫秒 (Milliseconds)，避免觸發站台頻率限制 */
 const BOOK_INFO_CHAPTERS_DELAY = 1500;
 
+/** 登入 Cookie 有效期天數 (Days) */
+const COOKIE_EXPIRES_DAYS = 30;
+
 /**
  * Wenku8 瀏覽器客戶端 (Browser Client)
  *
@@ -122,7 +125,9 @@ export class Wenku8Client
 				value: 'gbk',
 				domain: 'www.wenku8.net',
 				path: '/',
-				expires: millisecondsToSeconds(Date.now()) + 86400 * 30,
+				expires: tzDayjsSafeParse()
+					.add(COOKIE_EXPIRES_DAYS, 'day')
+					.unix(),
 			},
 		]);
 
