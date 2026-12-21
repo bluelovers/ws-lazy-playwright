@@ -76,18 +76,18 @@
     "tsc:showConfig": "ynpx get-current-tsconfig -p"
   },
   "dependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@types/yargs": "^17.0.35",
-    "ts-type": "^3.0.23",
+    "ts-type": "^3.0.29",
     "tslib": "^2.9.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "devDependencies": {
     "@bluelovers/tsconfig": "^2.0.3",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.11",
-    "@yarn-tool/require-resolve": "^4.0.20",
-    "@yarn-tool/ws-find-up-paths": "^1.0.35"
+    "@types/node": "^26.6.12",
+    "@yarn-tool/require-resolve": "^4.0.21",
+    "@yarn-tool/ws-find-up-paths": "^1.0.38"
   },
   "peerDependencies": {
     "@bluelovers/conventional-changelog-bluelovers": "*"

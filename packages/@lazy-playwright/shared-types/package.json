@@ -59,8 +59,8 @@
     "tsc:showConfig": "ynpx get-current-tsconfig -p"
   },
   "dependencies": {
-    "playwright": "^1.65.1",
-    "ts-type": "^3.0.23",
+    "playwright": "^1.66.1",
+    "ts-type": "^3.0.29",
     "tslib": ">=2.9.1"
   },
   "publishConfig": {

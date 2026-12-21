@@ -65,7 +65,7 @@
   "devDependencies": {
     "@lazy-playwright/shared-types": "^1.0.0",
     "lazy-playwright-impl": "^1.0.0",
-    "patchright": "^1.64.3"
+    "patchright": "^1.66.1"
   },
   "publishConfig": {
     "access": "public"
