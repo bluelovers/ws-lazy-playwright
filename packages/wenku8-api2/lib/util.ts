@@ -1,3 +1,5 @@
+import type { ITimestampUnix } from './types';
+import { tzDayjsSafeParse } from 'dayjs-tz-helper';
 import { removeZeroWidth } from 'zero-width';
 
 /** 字元碼位區間 `[start, end]`（含端點） */
@@ -45,8 +47,8 @@ export function trimUnsafe(input?: string | null): string
 		.trim();
 }
 
-/** 解析 `YYYY-M-D` 日期字串為本地時間戳；格式不符時回傳 `NaN` */
-export function dataStringToTimestamp(input: string): number
+/** 解析 `YYYY-M-D` 日期字串為 Unix 時間戳（秒，固定 `Asia/Taipei` 時區）；格式不符時回傳 `NaN` */
+export function dataStringToTimestamp(input: string): ITimestampUnix
 {
 	const match = input.match(/(\d{4})\-(\d{1,2})\-(\d{1,2})/);
 
@@ -55,5 +57,10 @@ export function dataStringToTimestamp(input: string): number
 		return Number.NaN;
 	}
 
-	return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime();
+	const year = match[1];
+	const month = match[2].padStart(2, '0');
+	const day = match[3].padStart(2, '0');
+
+	return tzDayjsSafeParse(`${year}-${month}-${day}`, 'Asia/Taipei')
+		.unix();
 }

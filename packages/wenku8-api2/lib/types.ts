@@ -1,3 +1,12 @@
+/**
+ * Unix 時間戳，單位為秒 (Unix Timestamp in Seconds)
+ *
+ * 兩份既有 Wenku8 實作皆以秒回傳（`unix()`），沿用以維持欄位單位相容。
+ *
+ * @example dayjs().unix()
+ */
+export type ITimestampUnix = number;
+
 /** 列表頁單筆書目列 (Row Book)；列表與書訊頁共用，未取得的欄位為 `undefined` */
 export interface IWenku8RecentUpdateRowBook
 {
@@ -8,7 +17,7 @@ export interface IWenku8RecentUpdateRowBook
 	publisher?: string;
 	status?: string;
 	cover?: string;
-	last_update_time?: number;
+	last_update_time?: ITimestampUnix;
 	last_update_chapter_name?: string;
 	tags?: string[];
 	desc?: string;
@@ -31,8 +40,8 @@ export interface IWenku8RecentUpdate
 	page: number;
 	/** 總頁數；頁面無分頁連結時為 0 */
 	end: number;
-	/** 本頁所有書目中最大的更新時間戳 */
-	last_update_time: number;
+	/** 本頁所有書目中最大的更新時間戳（秒） */
+	last_update_time: ITimestampUnix;
 	data: IWenku8RecentUpdateRowBook[];
 	/** 本次請求實際使用的參數 */
 	params: IWenku8ArticleListParams;

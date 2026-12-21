@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { millisecondsToSeconds } from 'dayjs-tz-helper';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
 import type {
 	IWenku8ArticleListParams,
@@ -79,7 +80,7 @@ export class Wenku8Client
 				value: 'gbk',
 				domain: 'www.wenku8.net',
 				path: '/',
-				expires: Date.now() / 1000 + 86400 * 30,
+				expires: millisecondsToSeconds(Date.now()) + 86400 * 30,
 			},
 		]);
 
