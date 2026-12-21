@@ -1,7 +1,11 @@
 import type { Page } from 'playwright';
 import { millisecondsToSeconds } from 'dayjs-tz-helper';
+import { DEFAULT_STORAGE_ID } from '@lazy-playwright/storage/lib/types';
+import urlencode from 'urlencode3';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
 import type {
+	IArticleSearchType,
+	IArticleToplistSortType,
 	IWenku8ArticleListParams,
 	IWenku8BookChapter,
 	IWenku8BookChapters,
@@ -9,15 +13,23 @@ import type {
 	IWenku8ChapterContent,
 	IWenku8RecentUpdate,
 	IWenku8RecentUpdateRowBook,
+	IWenku8RecentUpdateRowBookWithChapters,
+	IWenku8RecentUpdateWithSortType,
+	IWenku8SearchList,
+	IWenku8TagGroup,
 } from './types';
 import {
 	buildWenku8ArticleListUrl,
 	buildWenku8BookInfoUrl,
 	buildWenku8ReaderUrl,
+	buildWenku8TagsUrl,
+	buildWenku8ToplistUrl,
 	matchWenku8Url,
+	WENKU8_HOME_URL,
+	WENKU8_ORIGIN,
 } from './url-pattern';
 import { removeZeroWidth } from 'zero-width';
-import { dataStringToTimestamp, trimUnsafe } from './util';
+import { dataStringToTimestamp, trimUnsafe, uniqById } from './util';
 import type { IGotoResult } from '@lazy-playwright/util-page/lib/goto-util';
 
 /** 章節內容解析選項 */
@@ -26,6 +38,36 @@ export interface IWenku8GetChapterOptions
 	/** true 時於結果附帶 `#content` 的原始 HTML */
 	rawHtml?: boolean;
 }
+
+/** 列表聚合 (List All) 選項 */
+export interface IWenku8ArticleListAllOptions
+{
+	/** 取得單頁失敗時是否繼續擲出；`false`（預設）於失敗時停止聚合並回傳已取得資料 */
+	throwError?: boolean;
+	/** 每頁請求間隔毫秒 (Milliseconds) */
+	delay?: number;
+}
+
+/** 登入表單 (Login Form) 參數 */
+export interface IWenku8LoginByFormOptions
+{
+	username: string;
+	password: string;
+	/** 登入後的跳轉網址 */
+	jumpurl?: string;
+}
+
+/** 搜尋 (Search) 參數 */
+export interface IWenku8SearchOptions
+{
+	searchkey: string;
+	/** 預設 `articlename`（小說標題） */
+	searchtype?: IArticleSearchType;
+	page?: number;
+}
+
+/** 書訊與章節列表兩請求間的緩衝毫秒 (Milliseconds)，避免觸發站台頻率限制 */
+const BOOK_INFO_CHAPTERS_DELAY = 1500;
 
 /**
  * Wenku8 瀏覽器客戶端 (Browser Client)
@@ -104,6 +146,118 @@ export class Wenku8Client
 		});
 	}
 
+	/** 延遲指定毫秒 (Delay in Milliseconds) */
+	protected _delay(ms: number): Promise<void>
+	{
+		return new Promise(resolve => setTimeout(resolve, ms));
+	}
+
+	/** 目前頁面是否為站內頁面 */
+	protected _isWenku8Page(): boolean
+	{
+		try
+		{
+			return new URL(this.page.url()).hostname.endsWith('wenku8.net');
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/** 以登出連結 (Logout Link) 判斷目前頁面的登入狀態 */
+	protected async _detectLoggedIn(): Promise<boolean>
+	{
+		return this.page
+			.locator('a[href="logout.php"], a[href="/logout.php"], a[href="https://www.wenku8.net/logout.php"]')
+			.first()
+			.isVisible()
+			.catch(() => false)
+		;
+	}
+
+	/** 將目前 Session（Cookie 與 localStorage）持久化，供後續啟動還原 */
+	protected async _saveSession(): Promise<void>
+	{
+		await this.automation.storage.sessions.save(
+			DEFAULT_STORAGE_ID,
+			await this.automation.context.storageState(),
+		);
+	}
+
+	/**
+	 * 依頁碼序聚合列表結果 (Handle Article List All)
+	 *
+	 * 於超出總頁數、取得空頁、頁碼未前進或單頁失敗時停止；
+	 * 成功合併的資料以 {@link uniqById} 去重。
+	 */
+	protected async _handleArticleListAll<T extends IWenku8RecentUpdate>(
+		fetchPage: (page: number) => Promise<T>,
+		from: number,
+		to: number,
+		options?: IWenku8ArticleListAllOptions,
+	): Promise<T & { from: number; to: number }>
+	{
+		const { throwError = false, delay = 0 } = options ?? {};
+
+		const first = await fetchPage(from);
+
+		const data = [...first.data];
+		let lastUpdate = first.last_update_time;
+		let end = first.end;
+		let current = from;
+
+		while (current < to)
+		{
+			const next = current + 1;
+
+			if (end > 0 && next > end)
+			{
+				break;
+			}
+
+			if (delay)
+			{
+				await this._delay(delay);
+			}
+
+			let ret: T;
+
+			try
+			{
+				ret = await fetchPage(next);
+			}
+			catch (error)
+			{
+				if (throwError)
+				{
+					throw error;
+				}
+
+				break;
+			}
+
+			if (ret.page !== next || !ret.data.length)
+			{
+				break;
+			}
+
+			current = ret.page;
+			data.push(...ret.data);
+			lastUpdate = Math.max(lastUpdate, ret.last_update_time);
+			end = ret.end || end;
+		}
+
+		return {
+			...first,
+			from,
+			to: current,
+			last_update_time: lastUpdate,
+			end,
+			data: uniqById(data),
+		};
+	}
+
 	/**
 	 * 讀取小說列表 (Article List)
 	 *
@@ -155,6 +309,253 @@ export class Wenku8Client
 		await this._goto(buildWenku8ReaderUrl(novel_id, chapter_id));
 
 		return this._parseChapter(novel_id, chapter_id, options);
+	}
+
+	/** 讀取排行榜 (Toplist)；排序值見 {@link IArticleToplistSortType} */
+	async articleToplist(
+		page: number = 1,
+		sort: IArticleToplistSortType = 'lastupdate',
+	): Promise<IWenku8RecentUpdateWithSortType>
+	{
+		await this._goto(buildWenku8ToplistUrl({ page, sort }));
+
+		const ret = await this._parseArticleList({ page });
+
+		return {
+			...ret,
+			sort,
+		};
+	}
+
+	/**
+	 * 讀取小說列表的頁範圍聚合 (Article List All)
+	 *
+	 * @param from - 起始頁碼（含）
+	 * @param to - 結束頁碼（含）；預設 `Infinity`，由總頁數或空頁自動停止
+	 * @param options - 失敗策略與頁間延遲
+	 * @param params - 除 `page` 外的列表查詢參數（如 `fullflag`）
+	 */
+	async articleListAll(
+		from: number,
+		to: number = Infinity,
+		options?: IWenku8ArticleListAllOptions,
+		params?: Omit<IWenku8ArticleListParams, 'page'>,
+	): Promise<IWenku8RecentUpdate & { from: number; to: number }>
+	{
+		return this._handleArticleListAll(
+			page => this.articleList({ ...params, page }),
+			from,
+			to,
+			options,
+		);
+	}
+
+	/**
+	 * 讀取排行榜的頁範圍聚合 (Toplist All)
+	 *
+	 * 參數意義同 {@link Wenku8Client.articleListAll}，`sort` 於每頁套用相同排序。
+	 */
+	async articleToplistAll(
+		from: number,
+		to: number = Infinity,
+		options?: IWenku8ArticleListAllOptions,
+		sort: IArticleToplistSortType = 'lastupdate',
+	): Promise<IWenku8RecentUpdateWithSortType & { from: number; to: number }>
+	{
+		return this._handleArticleListAll(
+			page => this.articleToplist(page, sort),
+			from,
+			to,
+			options,
+		);
+	}
+
+	/**
+	 * 讀取書訊並接續取得章節列表 (Book Info With Chapters)
+	 *
+	 * 兩請求間留緩衝，避免連續請求觸發站台頻率限制。
+	 */
+	async bookInfoWithChapters(novel_id: string): Promise<IWenku8RecentUpdateRowBookWithChapters>
+	{
+		const data = await this.bookInfo(novel_id);
+
+		await this._delay(BOOK_INFO_CHAPTERS_DELAY);
+
+		const { chapters } = await this.bookChapters(data.id ?? novel_id, data.cid);
+
+		return {
+			...data,
+			chapters,
+		};
+	}
+
+	/**
+	 * 檢查目前是否已登入 (Is Login)
+	 *
+	 * 尚未處於站內頁面時自動導向 {@link WENKU8_HOME_URL} 判斷。
+	 */
+	async isLogin(): Promise<boolean>
+	{
+		if (!this._isWenku8Page())
+		{
+			await this._goto(WENKU8_HOME_URL);
+		}
+
+		return this._detectLoggedIn();
+	}
+
+	/**
+	 * 以站內登入表單登入 (Login by Form)
+	 *
+	 * 已登入且未指定 `force` 時略過並回傳 `true`；成功後持久化 Session 供後續啟動還原。
+	 *
+	 * @returns 是否處於登入狀態
+	 */
+	async loginByForm(opts: IWenku8LoginByFormOptions, force?: boolean): Promise<boolean>
+	{
+		if (!force && await this.isLogin())
+		{
+			return true;
+		}
+
+		const url = new URL('/login.php', WENKU8_ORIGIN);
+
+		if (opts.jumpurl)
+		{
+			url.searchParams.set('jumpurl', opts.jumpurl);
+		}
+
+		await this._goto(url.toString());
+
+		const page = this.page;
+		const form = page.locator('form[name="frmlogin"]');
+
+		await form.waitFor({ state: 'visible' });
+
+		await form.locator('input[name="username"]')
+			.fill(opts.username)
+		;
+		await form.locator('input[name="password"]')
+			.fill(opts.password)
+		;
+
+		const usecookie = form.locator('select[name="usecookie"]');
+
+		if (await usecookie.count())
+		{
+			await usecookie.selectOption('315360000');
+		}
+
+		await form.locator('[type="submit"]')
+			.click()
+		;
+
+		await page.waitForLoadState('networkidle');
+
+		const loggedIn = await this._detectLoggedIn() || (await page.title()).includes('成功');
+
+		if (!loggedIn)
+		{
+			throw new Error('Login failed');
+		}
+
+		await this._saveSession();
+
+		return true;
+	}
+
+	/**
+	 * 搜尋小說 (Search)
+	 *
+	 * `searchkey` 以 GBK 編碼寫入 query——站台以 GBK 解析 `$_GET`，
+	 * UTF-8 直接輸入會產生亂碼。
+	 */
+	async search(opts: IWenku8SearchOptions): Promise<IWenku8SearchList>
+	{
+		const searchtype = opts.searchtype ?? 'articlename';
+		const page = opts.page ?? 1;
+
+		const url = new URL('/modules/article/search.php', WENKU8_ORIGIN);
+
+		/**
+		 * `urlencode` 回傳的已是百分比編碼字串，須以字串組接 query；
+		 * 經 `searchParams.set` 會被二次編碼。
+		 */
+		url.search = `searchtype=${searchtype}&searchkey=${urlencode(opts.searchkey, 'gbk')}&page=${page}`;
+
+		await this._goto(url.toString());
+
+		const ret = await this._parseArticleList({ page });
+
+		return {
+			...ret,
+			searchtype,
+			searchkey: opts.searchkey,
+		};
+	}
+
+	/**
+	 * 讀取 Tags 雲集 (Tags)
+	 *
+	 * @returns 依站台分組（日常系、幻想系、黑深殘、人物屬性、特殊屬性）整理的 Tag 清單
+	 */
+	async tags(): Promise<IWenku8TagGroup[]>
+	{
+		await this._goto(buildWenku8TagsUrl());
+
+		const page = this.page;
+		const list = page.locator('ul:has(a[href*="?t="])')
+			.first()
+		;
+
+		const groups: IWenku8TagGroup[] = [];
+		let current: IWenku8TagGroup | undefined;
+
+		for (const item of await list.locator('li').all())
+		{
+			const tagLinks = item.locator('a[href*="?t="]');
+			const count = await tagLinks.count();
+
+			if (!count)
+			{
+				const text = trimUnsafe(await item.textContent());
+				const categoryMatch = text.match(/^(.+?)\s*Tags[：:]$/);
+
+				if (categoryMatch)
+				{
+					current = {
+						name: categoryMatch[1],
+						tags: [],
+					};
+
+					groups.push(current);
+				}
+
+				continue;
+			}
+
+			if (!current)
+			{
+				continue;
+			}
+
+			for (const link of await tagLinks.all())
+			{
+				const name = trimUnsafe(await link.textContent());
+				const href = await link.getAttribute('href');
+				const t = href ? new URL(href, WENKU8_ORIGIN).searchParams.get('t') : null;
+
+				if (name && t != null)
+				{
+					current.tags.push({
+						name,
+						t,
+					});
+				}
+			}
+		}
+
+		return groups;
 	}
 
 	/** 解析列表頁的書目列與分頁資訊 */

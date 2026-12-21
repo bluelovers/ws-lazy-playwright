@@ -63,6 +63,7 @@
     "@lazy-node/is-writeable-path": "^1.0.23",
     "@lazy-playwright/logger": "^1.0.0",
     "@lazy-playwright/shared-types": "^1.0.0",
+    "@lazy-playwright/storage": "^1.0.0",
     "@lazy-playwright/util-page": "^1.0.0",
     "@ts-type/is-array": "^1.0.32",
     "array-hyper-unique": "^2.1.10",
@@ -91,6 +92,7 @@
     "tslib": ">=2.9.1",
     "uni-string": "^2.0.10",
     "upath2": "^3.1.29",
+    "urlencode3": "^2.0.1",
     "yargs": "^18.2.1",
     "zero-width": "^1.0.35"
   }

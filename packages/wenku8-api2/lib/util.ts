@@ -64,3 +64,26 @@ export function dataStringToTimestamp(input: string): ITimestampUnix
 	return tzDayjsSafeParse(`${year}-${month}-${day}`, 'Asia/Taipei')
 		.unix();
 }
+
+/** 依 `id` 去除重複項目，保留最先出現者；`id` 未定義者一律保留 */
+export function uniqById<T extends { id?: string }>(list: readonly T[]): T[]
+{
+	const seen = new Set<string>();
+
+	return list.filter((item) =>
+	{
+		if (item.id == null)
+		{
+			return true;
+		}
+
+		if (seen.has(item.id))
+		{
+			return false;
+		}
+
+		seen.add(item.id);
+
+		return true;
+	});
+}

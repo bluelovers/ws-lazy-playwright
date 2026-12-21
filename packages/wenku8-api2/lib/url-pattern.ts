@@ -1,4 +1,4 @@
-import type { IWenku8ArticleListParams, IWenku8MatchGroups } from './types';
+import type { IArticleToplistSortType, IWenku8ArticleListParams, IWenku8MatchGroups } from './types';
 
 /** Wenku8 網站來源 (Origin) */
 export const WENKU8_ORIGIN = 'https://www.wenku8.net';
@@ -136,3 +136,37 @@ export function buildWenku8ReaderUrl(novel_id: string, chapter_id?: string): str
 
 	return url.toString();
 }
+
+/** 建立排行榜頁 (Toplist) URL；`sort` 為必填排序值 */
+export function buildWenku8ToplistUrl(params: {
+	page?: number;
+	sort: IArticleToplistSortType;
+}): string
+{
+	const url = new URL('/modules/article/toplist.php', WENKU8_ORIGIN);
+
+	url.searchParams.set('sort', params.sort);
+
+	if (params.page != null)
+	{
+		url.searchParams.set('page', String(params.page));
+	}
+
+	return url.toString();
+}
+
+/** 建立 Tags 雲集頁 URL；`t` 提供時為單一 Tag 檢索 */
+export function buildWenku8TagsUrl(t?: string): string
+{
+	const url = new URL('/modules/article/tags.php', WENKU8_ORIGIN);
+
+	if (t != null && t !== '')
+	{
+		url.searchParams.set('t', t);
+	}
+
+	return url.toString();
+}
+
+/** 站內慣用入口（最近更新排行榜），用於尚未導航時的首次落地頁 */
+export const WENKU8_HOME_URL = buildWenku8ToplistUrl({ sort: 'lastupdate' });
