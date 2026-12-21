@@ -10,11 +10,11 @@
     "noUnusedLocals": false,
     "noPropertyAccessFromIndexSignature": false,
     "ignoreDeprecations": "6.0",
-    "rootDir": "../",
-    "baseUrl": "../",
-    "paths": {
-      "@/*": ["../*"]
-    },
+    // "rootDir": "../",
+    // "baseUrl": "../",
+    // "paths": {
+    //   "@/*": ["../*"]
+    // },
     "types": [
       // "jest",
       "node"
