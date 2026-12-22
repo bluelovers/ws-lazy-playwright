@@ -74,6 +74,16 @@ export interface IResourceBlockingOptions
 	hook?: IResourceBlockingHook;
 }
 
+/** 註冊選項 (Register Options) */
+export interface IResourceBlockingRegisterOptions
+{
+	/**
+	 * 僅執行一次 (Once)：鈎子被呼叫過一次後自動取消註冊
+	 * （不論是否給出判決，同 EventEmitter `once` 語意）
+	 */
+	once?: boolean;
+}
+
 /** 資源載入控制介面：於 context 級攔截資源 (Resource Blocking) */
 export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOther<IResourceBlockingOptions, 'hook'>>
 {
@@ -83,8 +93,8 @@ export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOth
 	/** 於 context 上接線；重複呼叫同一 context 不會重複註冊，未啟用時為 no-op */
 	install(context: BrowserContext): Promise<void>;
 
-	/** 執行期註冊鈎子 (Register Hook)；依註冊序排於初始 hook 之後，重複註冊同一函式會被忽略 */
-	register(hook: IResourceBlockingHook): this;
+	/** 執行期註冊鈎子 (Register Hook)；依註冊序排於初始 hook 之後，重複註冊同一函式會被忽略，`once` 於呼叫過一次後自動移除 */
+	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): this;
 	/** 執行期取消註冊指定鈎子 (Unregister Hook)；回傳是否移除成功 */
 	unregister(hook: IResourceBlockingHook): boolean;
 }

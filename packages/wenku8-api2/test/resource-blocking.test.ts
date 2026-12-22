@@ -309,3 +309,31 @@ test('執行期註冊／取消註冊與多 hook 依序執行', async (t: test.Te
 
 	console.log('[執行期註冊/取消]', hits);
 });
+
+test('once：鈎子被呼叫過一次後自動移除', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({ resourceBlocking: { blockImages: true } }, async (page, client) =>
+	{
+		let hookCalls = 0;
+
+		client.resourceBlocking.register(() =>
+		{
+			hookCalls++;
+
+			return {};
+		}, { once: true });
+
+		await page.goto(`${origin}/`);
+
+		/** 首個請求（document）即完成唯一一次呼叫，同次導航的後續資源不再呼叫 */
+		t.assert.strictEqual(hookCalls, 1, 'once 鈎子應僅被呼叫一次');
+		t.assert.strictEqual(hits['/img.svg'], 0, '靜態圖片阻擋不受影響');
+
+		await page.goto(`${origin}/?v=2`);
+		t.assert.strictEqual(hookCalls, 1, '後續導航不應再呼叫 once 鈎子');
+
+		console.log('[once]', { hookCalls, ...hits });
+	});
+});

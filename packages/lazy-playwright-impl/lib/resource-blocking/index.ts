@@ -5,6 +5,7 @@ import {
 	type IResourceBlocking,
 	type IResourceBlockingHook,
 	type IResourceBlockingOptions,
+	type IResourceBlockingRegisterOptions,
 	type IResourceBlockingRequestInfo,
 } from './types';
 
@@ -32,6 +33,9 @@ export class ResourceBlocking implements IResourceBlocking
 
 	/** 執行期註冊之鈎子 (Runtime Hooks)；依註冊序執行 */
 	protected readonly _runtimeHooks: IResourceBlockingHook[] = [];
+
+	/** 標記為 `once` 之鈎子；被呼叫過一次後自動移除 */
+	protected readonly _onceHooks = new WeakSet<IResourceBlockingHook>();
 
 	/** 已接線的 context；供後續 `register` 補掛路由 */
 	protected readonly _contexts = new Set<BrowserContext>();
@@ -63,11 +67,21 @@ export class ResourceBlocking implements IResourceBlocking
 		return this._ensureInstalled(context);
 	}
 
-	register(hook: IResourceBlockingHook): this
+	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): this
 	{
 		if (!this._runtimeHooks.includes(hook))
 		{
 			this._runtimeHooks.push(hook);
+
+			/** `once` 標記以本次註冊為準（重註冊未指定時解除舊標記） */
+			if (options?.once)
+			{
+				this._onceHooks.add(hook);
+			}
+			else
+			{
+				this._onceHooks.delete(hook);
+			}
 
 			/** 初始完全未啟用時 `install` 為 no-op：註冊後補掛已接線的 context */
 			for (const context of this._contexts)
@@ -133,6 +147,13 @@ export class ResourceBlocking implements IResourceBlocking
 		for (const hook of [...this._runtimeHooks])
 		{
 			const result = await hook(info);
+
+			/** `once`：被呼叫過一次後自動移除（不論是否給出判決） */
+			if (this._onceHooks.has(hook))
+			{
+				this.unregister(hook);
+			}
+
 			const decision = result?.decision;
 
 			if (decision === EnumResourceBlockingDecision.allow)
