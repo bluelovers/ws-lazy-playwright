@@ -1,18 +1,30 @@
+import { EnumHttpMethod, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
 import type { BrowserContext, Request, Route } from 'playwright';
-import type { ITSPickRequiredAndPartialOther, ITSPickPartialAndRequiredOther } from 'ts-type';
+import type {
+	ITSPickRequiredAndPartialOther,
+	ITSPickPartialAndRequiredOther,
+	ITSTypeAndStringLiteral,
+	ITSResolvable
+} from 'ts-type';
 
 /** 資源載入控制的動態判決 (Resource Blocking Decision)：放行或阻擋 */
-export type IResourceBlockingDecision = 'allow' | 'block';
+export enum EnumResourceBlockingDecision
+{
+	/** 放行（覆寫靜態阻擋） */
+	allow = 'allow',
+	/** 阻擋（覆寫靜態放行） */
+	block = 'block',
+}
 
 /** 動態判決鈎子收到的請求資訊 (Resource Blocking Request Info) */
 export interface IResourceBlockingRequestInfo
 {
 	/** 請求 URL */
 	url: string;
-	/** 資源類型（`document` / `image` / `script` / `stylesheet` …） */
-	resourceType: ReturnType<Request['resourceType']>;
+	/** 資源類型 (Resource Type) */
+	resourceType: EnumPlaywrightResourceType;
 	/** HTTP 方法 */
-	method: string;
+	method: EnumHttpMethod;
 	/** 原始請求；供進階判斷 */
 	request: Request;
 	/** 原始路由；供進階控制 */
@@ -22,11 +34,12 @@ export interface IResourceBlockingRequestInfo
 /**
  * 動態放行／阻擋鈎子 (Resource Blocking Hook)
  *
- * 逐請求判決：`'allow'` / `'block'` 覆寫靜態開關，`undefined` 沿用靜態預設；可為非同步。
+ * 逐請求判決：{@link EnumResourceBlockingDecision.allow} / {@link EnumResourceBlockingDecision.block}
+ * 覆寫靜態開關，`undefined` 沿用靜態預設；可為非同步。
  */
 export type IResourceBlockingHook = (
 	info: IResourceBlockingRequestInfo,
-) => IResourceBlockingDecision | undefined | Promise<IResourceBlockingDecision | undefined>;
+) => ITSResolvable<EnumResourceBlockingDecision | undefined>;
 
 /** 資源載入控制選項 (Resource Blocking Options) */
 export interface IResourceBlockingOptions

@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from 'playwright';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
-import type { IResourceBlockingOptions } from 'lazy-playwright-impl/lib/resource-blocking/types';
+import { EnumResourceBlockingDecision, type IResourceBlockingOptions } from 'lazy-playwright-impl/lib/resource-blocking/types';
+import { EnumHttpMethod, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
 import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
 import { createWenku8Client, ICreateWenku8ClientOptions } from '../lib';
 import type { Wenku8Client } from '../lib/client';
@@ -232,15 +233,15 @@ test('hook：逐請求動態放行與阻擋', async (t: test.TestContext) =>
 			hook: (info) =>
 			{
 				/** 動態放行：覆寫靜態的圖片阻擋 */
-				if (info.resourceType === 'image')
+				if (info.resourceType === EnumPlaywrightResourceType.Image)
 				{
-					return 'allow';
+					return EnumResourceBlockingDecision.allow;
 				}
 
 				/** 動態阻擋：靜態未阻擋的腳本 */
-				if (info.resourceType === 'script')
+				if (info.resourceType === EnumPlaywrightResourceType.Script)
 				{
-					return 'block';
+					return EnumResourceBlockingDecision.block;
 				}
 
 				/** undefined：沿用靜態預設（樣式放行） */

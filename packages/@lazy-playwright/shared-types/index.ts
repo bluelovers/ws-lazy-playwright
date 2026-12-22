@@ -1,7 +1,14 @@
 
 
 import type { BrowserContext, Page, Browser } from 'playwright';
-import type { ITSRequireAtLeastOne, IPreserveString } from 'ts-type';
+import type {
+	ITSRequireAtLeastOne,
+	IPreserveString,
+	ITSPickRequiredAndPartialOther,
+	ITSPickPartialAndRequiredOther,
+	ITSTypeAndStringLiteral,
+	ITSResolvable,
+} from 'ts-type';
 
 /** 命令執行時的上下文 (Context)；`IBrowserAutomation` 亦繼承此介面 */
 export interface IBrowserCtx
@@ -90,6 +97,41 @@ export type IBrowserKind = EnumAutomationEngine.Chromium | EnumAutomationEngine.
  * 此處的 EnumAutomationEngine.Firefox 並非實際通道，而是為了表示「使用 Firefox 原生瀏覽器」而非 Camoufox
  */
 export type IBrowserKindChannel = EnumAutomationEngine.Chromium | EnumAutomationEngine.Chrome | EnumAutomationEngine.MSEdge | EnumBrowserKindSubChannel | EnumAutomationEngine.Firefox | (string & {});
+
+/** HTTP 方法 (HTTP Method) */
+export enum EnumHttpMethod
+{
+	Get = 'GET',
+	Post = 'POST',
+	Put = 'PUT',
+	Patch = 'PATCH',
+	Delete = 'DELETE',
+	Head = 'HEAD',
+	Options = 'OPTIONS',
+	Trace = 'TRACE',
+	Connect = 'CONNECT',
+}
+
+/** 資源類型 (Resource Type)；對應 Playwright `Request.resourceType()` 之值 */
+export enum EnumPlaywrightResourceType
+{
+	Document = 'document',
+	Stylesheet = 'stylesheet',
+	Image = 'image',
+	Media = 'media',
+	Font = 'font',
+	Script = 'script',
+	Texttrack = 'texttrack',
+	Xhr = 'xhr',
+	Fetch = 'fetch',
+	Eventsource = 'eventsource',
+	Websocket = 'websocket',
+	Manifest = 'manifest',
+	Other = 'other',
+}
+
+export type IHttpMethodInput = ITSTypeAndStringLiteral<EnumHttpMethod>;
+export type IPlaywrightResourceTypeInput = ITSTypeAndStringLiteral<EnumPlaywrightResourceType>;
 
 /**
  * 將自動化引擎 (Automation Engine) 歸一化為可啟動的基礎瀏覽器種類 (Base Kind) 的結果

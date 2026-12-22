@@ -1,5 +1,11 @@
 import type { BrowserContext, Route } from 'playwright';
-import type { IResourceBlocking, IResourceBlockingHook, IResourceBlockingOptions } from './types';
+import { EnumHttpMethod, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
+import {
+	EnumResourceBlockingDecision,
+	type IResourceBlocking,
+	type IResourceBlockingHook,
+	type IResourceBlockingOptions,
+} from './types';
 
 /**
  * 資源載入控制 (Resource Blocking)
@@ -63,39 +69,39 @@ export class ResourceBlocking implements IResourceBlocking
 	protected async _handleRoute(route: Route): Promise<void>
 	{
 		const request = route.request();
-		const resourceType = request.resourceType();
+		const resourceType = request.resourceType() as EnumPlaywrightResourceType;
 
-		/** 動態判決鈎子：'allow' / 'block' 覆寫靜態開關，undefined 沿用靜態預設 */
+		/** 動態判決鈎子：allow / block 覆寫靜態開關，undefined 沿用靜態預設 */
 		if (this.hook)
 		{
 			const decision = await this.hook({
 				url: request.url(),
 				resourceType,
-				method: request.method(),
+				method: request.method() as EnumHttpMethod,
 				request,
 				route,
 			});
 
-			if (decision === 'allow')
+			if (decision === EnumResourceBlockingDecision.allow)
 			{
 				await route.continue();
 				return;
 			}
 
-			if (decision === 'block')
+			if (decision === EnumResourceBlockingDecision.block)
 			{
 				await route.abort();
 				return;
 			}
 		}
 
-		if (resourceType === 'document')
+		if (resourceType === EnumPlaywrightResourceType.Document)
 		{
 			await route.continue();
 			return;
 		}
 
-		if (resourceType === 'image')
+		if (resourceType === EnumPlaywrightResourceType.Image)
 		{
 			if (this.blockImages)
 			{
