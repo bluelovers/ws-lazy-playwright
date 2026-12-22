@@ -22,7 +22,7 @@ export async function createWenku8Client(options?: ICreateWenku8ClientOptions): 
 {
 	const { blockNonImageResources, blockImages, ...automationOptions } = options ?? {};
 
-	const storage = _normalizeStorageOptions(automationOptions.storage);
+	const storage = _normalizeWenku8StorageOptions(automationOptions.storage);
 	const automation = await createBrowserAutomation({
 		...automationOptions,
 		storage,
@@ -44,7 +44,7 @@ export async function createWenku8Client(options?: ICreateWenku8ClientOptions): 
  * Session 一律以 {@link WENKU8_STORAGE_ID} 隔離 wenku8 的 CF 汙染風險：
  * `restore: true` 或未指定 id 時補為該 id，確保存與還原同源。
  */
-function _normalizeStorageOptions(storage: ICreateBrowserAutomationOptions['storage']): ICreateBrowserAutomationOptions['storage']
+function _normalizeWenku8StorageOptions(storage: ICreateBrowserAutomationOptions['storage']): ICreateBrowserAutomationOptions['storage']
 {
 	if (!storage?.restore)
 	{

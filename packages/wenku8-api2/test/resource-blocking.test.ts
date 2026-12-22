@@ -1,0 +1,219 @@
+/// <reference types="node" />
+import { after, before, test, type TestContext } from 'node:test';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Page } from 'playwright';
+import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
+import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
+import { createWenku8Client, ICreateWenku8ClientOptions } from '../lib';
+import type { Wenku8Client } from '../lib/client';
+import { createE2EClient } from './test-helper/e2e';
+import { ITSPickRequiredAndPartialOther } from 'ts-type';
+
+/** 受測資源路徑；於重置時歸零，使「未請求」以顯式 0 呈現（便斷言與展示） */
+const TRACKED_PATHS = ['/', '/style.css', '/img.svg', '/app.js'] as const;
+
+/** 伺服器端命中次數 (Server Hits)——命中即代表請求確實發生下載 */
+const hits: Record<string, number> = {};
+
+function _resetHits(): void
+{
+	for (const path of TRACKED_PATHS)
+	{
+		hits[path] = 0;
+	}
+}
+
+const server = createServer((req, res) =>
+{
+	const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+
+	hits[pathname] = (hits[pathname] ?? 0) + 1;
+
+	if (pathname === '/')
+	{
+		res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+		res.end('<!doctype html><link rel="stylesheet" href="/style.css"><img src="/img.svg"><script src="/app.js"></script>');
+
+		return;
+	}
+
+	if (pathname === '/style.css')
+	{
+		res.writeHead(200, { 'content-type': 'text/css' });
+		res.end('body{}');
+
+		return;
+	}
+
+	if (pathname === '/img.svg')
+	{
+		res.writeHead(200, { 'content-type': 'image/svg+xml' });
+		res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>');
+
+		return;
+	}
+
+	if (pathname === '/app.js')
+	{
+		res.writeHead(200, { 'content-type': 'text/javascript' });
+		res.end('globalThis.__appExecuted = true;');
+
+		return;
+	}
+
+	res.writeHead(404);
+	res.end();
+});
+
+let origin = '';
+
+before(async () =>
+{
+	await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+
+	const { port } = server.address() as AddressInfo;
+
+	origin = `http://127.0.0.1:${port}`;
+});
+
+after(async () =>
+{
+	await new Promise(resolve => server.close(resolve));
+});
+
+/** 以指定資源載入控制開關建立用戶端並開頁，測試結束後關閉瀏覽器 */
+async function _withBlockingPage(
+	blocking: ICreateWenku8ClientOptions,
+	fn: (page: Page) => Promise<void>,
+): Promise<void>
+{
+	const client: Wenku8Client = await createE2EClient({
+		launch: {
+			headless: true,
+			...blocking?.launch,
+		},
+		...blocking,
+	});
+
+	try
+	{
+		/** 測試需於客戶端 context 內開頁（路由已於 init 掛載於該 context） */
+		const automation = Reflect.get(client, 'automation') as AbstractBrowserAutomation;
+		const page = await automation.newPage();
+
+		await fn(page);
+	}
+	finally
+	{
+		await client.close();
+	}
+}
+
+test('基準：無阻擋時頁面、圖片、樣式與腳本全數載入', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({}, async (page) =>
+	{
+		await page.goto(`${origin}/`);
+
+		t.assert.partialDeepStrictEqual(hits, {
+			'/': 1,
+			'/img.svg': 1,
+			'/style.css': 1,
+			'/app.js': 1,
+		});
+		t.assert.strictEqual(
+			await page.evaluate(() => (globalThis as { __appExecuted?: boolean }).__appExecuted ?? false),
+			true,
+			'腳本應正常執行',
+		);
+
+		t.assert.snapshot(hits);
+	});
+
+	console.log('[基準]', hits);
+});
+
+test('blockNonImageResources：僅放行頁面與圖片，其餘資源不觸發下載', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({ blockNonImageResources: true }, async (page) =>
+	{
+		await page.goto(`${origin}/`);
+
+		t.assert.partialDeepStrictEqual(hits, {
+			'/': 1,
+			'/img.svg': 1,
+			'/style.css': 0,
+			'/app.js': 0,
+		});
+		t.assert.strictEqual(
+			await page.evaluate(() => (globalThis as { __appExecuted?: boolean }).__appExecuted ?? false),
+			false,
+			'腳本應被停用（不觸發下載）',
+		);
+
+		t.assert.snapshot(hits);
+	});
+
+	console.log('[blockNonImageResources]', hits);
+});
+
+test('blockImages：中止圖片且不觸發下載，主動請求下載仍發生', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({ blockImages: true }, async (page) =>
+	{
+		await page.goto(`${origin}/`);
+
+		/** 頁面層圖片被中止：伺服器零命中（未觸發下載） */
+		t.assert.partialDeepStrictEqual(hits, {
+			'/': 1,
+			'/img.svg': 0,
+			'/style.css': 1,
+			'/app.js': 1,
+		});
+
+		console.log('[blockImages] 頁面載入後（圖片未觸發下載）:', { ...hits });
+
+		t.assert.snapshot(hits);
+
+		/** 主動請求下載不經頁面路由：應實際發生 */
+		const response = await fetch(`${origin}/img.svg`);
+
+		t.assert.strictEqual(response.status, 200, '主動請求下載應成功');
+		t.assert.strictEqual(hits['/img.svg'], 1, '主動請求下載應觸發下載');
+
+		t.assert.snapshot(hits);
+	});
+
+	console.log('[blockImages]', hits);
+});
+
+test('兩開關同時啟用：僅頁面載入，其餘全數不觸發下載', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({
+		blockNonImageResources: true,
+		blockImages: true,
+	}, async (page) =>
+	{
+		await page.goto(`${origin}/`);
+
+		t.assert.partialDeepStrictEqual(hits, {
+			'/': 1,
+			'/img.svg': 0,
+			'/style.css': 0,
+			'/app.js': 0,
+		});
+
+		t.assert.snapshot(hits);
+	});
+
+	console.log('[同時啟用]', hits);
+});

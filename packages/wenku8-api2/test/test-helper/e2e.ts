@@ -1,8 +1,9 @@
 import type { Page } from 'playwright';
 import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
-import { createWenku8Client } from '../../lib';
+import { createWenku8Client, ICreateWenku8ClientOptions } from '../../lib';
 import { type Wenku8Client } from '../../lib/client';
 import { WENKU8_STORAGE_ID } from '../../lib/types/const';
+import { IWenku8ClientOptions } from '../../lib/types/opts';
 
 /**
  * 以既有用法建立 e2e 用戶端
@@ -10,12 +11,14 @@ import { WENKU8_STORAGE_ID } from '../../lib/types/const';
  * 共用儲存根目錄（`__TEST_TEMP_STORAGE`）與 wenku8 專屬 Session id
  * （`WENKU8_STORAGE_ID`，隔離 CF 汙染風險），context 建立時自動還原登入狀態。
  */
-export async function createE2EClient(): Promise<Wenku8Client>
+export async function createE2EClient(options?: ICreateWenku8ClientOptions): Promise<Wenku8Client>
 {
 	return createWenku8Client({
+		...options,
 		storage: {
 			fileStorageOptions: { baseDir: __TEST_TEMP_STORAGE },
 			restore: { id: WENKU8_STORAGE_ID },
+			...options?.storage,
 		},
 	});
 }

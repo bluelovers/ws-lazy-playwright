@@ -1,0 +1,44 @@
+exports[`blockImages：中止圖片且不觸發下載，主動請求下載仍發生 1`] = `
+{
+  "/": 1,
+  "/style.css": 1,
+  "/img.svg": 0,
+  "/app.js": 1
+}
+`;
+
+exports[`blockImages：中止圖片且不觸發下載，主動請求下載仍發生 2`] = `
+{
+  "/": 1,
+  "/style.css": 1,
+  "/img.svg": 1,
+  "/app.js": 1
+}
+`;
+
+exports[`blockNonImageResources：僅放行頁面與圖片，其餘資源不觸發下載 1`] = `
+{
+  "/": 1,
+  "/style.css": 0,
+  "/img.svg": 1,
+  "/app.js": 0
+}
+`;
+
+exports[`兩開關同時啟用：僅頁面載入，其餘全數不觸發下載 1`] = `
+{
+  "/": 1,
+  "/style.css": 0,
+  "/img.svg": 0,
+  "/app.js": 0
+}
+`;
+
+exports[`基準：無阻擋時頁面、圖片、樣式與腳本全數載入 1`] = `
+{
+  "/": 1,
+  "/style.css": 1,
+  "/img.svg": 1,
+  "/app.js": 1
+}
+`;

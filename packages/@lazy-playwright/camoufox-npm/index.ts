@@ -31,7 +31,7 @@ export type ICamoufoxNewContextOptionsInput = ITSAnyOfUnion<NewContextOptions | 
  *
  * @param options - Camoufox 啟動選項
  * @returns 可供 Playwright API 操作的 Browser 實例
- * 
+ *
  * @see https://www.npmjs.com/package/camoufox
  * @see https://www.npmjs.com/package/camoufox-js
  */
