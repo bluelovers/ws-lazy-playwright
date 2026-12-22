@@ -1,4 +1,4 @@
-import type { ITimestampUnix } from './types';
+import type { ITimestampUnix } from '../types/types-seg';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
 import { removeZeroWidth } from 'zero-width';
 

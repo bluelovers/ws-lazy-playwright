@@ -1,6 +1,7 @@
 import { createBrowserAutomation } from 'lazy-playwright-impl/lib';
 import type { ICreateBrowserAutomationOptions } from 'lazy-playwright-impl/lib/types/types';
-import { Wenku8Client, WENKU8_STORAGE_ID } from './client';
+import { Wenku8Client } from './client';
+import { WENKU8_STORAGE_ID } from './types/const';
 
 /**
  * 建立並初始化 Wenku8 客戶端

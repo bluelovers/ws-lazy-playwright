@@ -1,5 +1,5 @@
 import urlencode from 'urlencode3';
-import type { IArticleSearchType, IArticleToplistSortType, IWenku8ArticleListParams, IWenku8MatchGroups } from './types';
+import type { IArticleSearchType, IArticleToplistSortType, IWenku8ArticleListParams, IWenku8MatchGroups } from './types/wenku8-data-types';
 
 /** Wenku8 網站來源 (Origin) */
 export const WENKU8_ORIGIN = 'https://www.wenku8.net';

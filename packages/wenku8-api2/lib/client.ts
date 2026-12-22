@@ -1,10 +1,8 @@
 import type { Page } from 'playwright';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
-import { zhRegExpWithPluginEnabled } from 'regexp-cjk-with-plugin-enabled';
 import type { IStorageID } from '@lazy-playwright/storage/lib/types';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
 import type {
-	IArticleSearchType,
 	IArticleToplistSortType,
 	IWenku8ArticleListParams,
 	IWenku8BookChapter,
@@ -17,7 +15,7 @@ import type {
 	IWenku8RecentUpdateWithSortType,
 	IWenku8SearchList,
 	IWenku8TagGroup,
-} from './types';
+} from './types/wenku8-data-types';
 import {
 	buildWenku8ArticleListUrl,
 	buildWenku8BookInfoUrl,
@@ -30,105 +28,12 @@ import {
 	WENKU8_HOME_URL,
 	WENKU8_ORIGIN,
 } from './url-pattern';
-import { dataStringToTimestamp, matchTrimmed, trimUnsafe, uniqById } from './util';
+import { dataStringToTimestamp, matchTrimmed, trimUnsafe, uniqById } from './util/util';
 import type { IGotoResult } from '@lazy-playwright/util-page/lib/goto-util';
-
-/** 章節內容解析選項 */
-export interface IWenku8GetChapterOptions
-{
-	/** true 時於結果附帶 `#content` 的原始 HTML */
-	rawHtml?: boolean;
-}
-
-/** 列表聚合 (List All) 選項 */
-export interface IWenku8ArticleListAllOptions
-{
-	/** 取得單頁失敗時是否繼續擲出；`false`（預設）於失敗時停止聚合並回傳已取得資料 */
-	throwError?: boolean;
-	/** 每頁請求間隔毫秒 (Milliseconds) */
-	delay?: number;
-}
-
-/** 登入表單 (Login Form) 參數 */
-export interface IWenku8LoginByFormOptions
-{
-	username: string;
-	password: string;
-	/** 登入後的跳轉網址 */
-	jumpurl?: string;
-}
-
-/** 搜尋 (Search) 參數 */
-export interface IWenku8SearchOptions
-{
-	searchkey: string;
-	/** 預設 `articlename`（小說標題） */
-	searchtype?: IArticleSearchType;
-	page?: number;
-}
-
-/** 等待登入 (Wait For Login) 選項 */
-export interface IWenku8WaitForLoginOptions
-{
-	/** 輪詢間隔毫秒 (Milliseconds)；預設 2000 */
-	interval?: number;
-	/** 逾時毫秒 (Milliseconds)；預設 300000（5 分鐘） */
-	timeout?: number;
-}
-
-/**
- * wenku8 專屬 Session 儲存 id
- *
- * wenku8 頁面帶有 CF 汙染風險（challenge / clearance Cookie），
- * 不與共用 `default` 的其他流程互相污染。
- */
-export const WENKU8_STORAGE_ID = 'wenku8';
-
-/** Wenku8 客戶端選項 */
-export interface IWenku8ClientOptions
-{
-	/** Session 儲存 id；預設 {@link WENKU8_STORAGE_ID}，須與建立端 `storage.restore.id` 一致 */
-	storageId?: IStorageID;
-}
-
-/**
- * Cloudflare 挑戰逾時未自然通過 (Cloudflare Challenge Error)
- *
- * 僅於單次有限時窗內等待自然通過；逾時即停止並回報，不嘗試通過、不重試。
- */
-export class Wenku8CloudflareChallengeError extends Error
-{
-	constructor(url: string)
-	{
-		super(`Cloudflare challenge detected: ${url}`);
-
-		this.name = 'Wenku8CloudflareChallengeError';
-	}
-}
-
-/**
- * 該路徑先前已觸發 CF，依被動原則避免再次導航 (CF Blocked Path Error)
- *
- * 路徑僅於實際遭遇挑戰時被動記錄，絕不主動探測哪些路徑會觸發 CF。
- */
-export class Wenku8CloudflareBlockedPathError extends Error
-{
-	constructor(url: string)
-	{
-		super(`CF-triggering path avoided, navigation skipped: ${url}`);
-
-		this.name = 'Wenku8CloudflareBlockedPathError';
-	}
-}
-
-/** 書訊與章節列表兩請求間的緩衝毫秒 (Milliseconds)，避免觸發站台頻率限制 */
-const BOOK_INFO_CHAPTERS_DELAY = 1500;
-
-/** 登入 Cookie 有效期天數 (Days) */
-const COOKIE_EXPIRES_DAYS = 30;
-
-/** 搜尋條件預設值 (Default Search Type)：小說標題 */
-const DEFAULT_SEARCH_TYPE: IArticleSearchType = 'articlename';
+import { RE_TAG_CATEGORY, RE_LIST_ROW_AUTHORS, RE_LIST_ROW_STATUS, RE_LIST_ROW_PUBLISHER, RE_BOOK_INFO_CATEGORY, RE_BOOK_INFO_AUTHORS, RE_BOOK_INFO_STATUS, RE_BOOK_INFO_UPDATED, RE_BOOK_INFO_COPYRIGHT, RE_BOOK_INFO_TAGS, RE_CHAPTER_INFO_PREFIX } from './types/re';
+import { BOOK_INFO_CHAPTERS_DELAY, COOKIE_EXPIRES_DAYS, DEFAULT_SEARCH_TYPE, WENKU8_STORAGE_ID } from './types/const';
+import { Wenku8CloudflareBlockedPathError, Wenku8CloudflareChallengeError } from './util/error';
+import { IWenku8ClientOptions, IWenku8ArticleListAllOptions, IWenku8GetChapterOptions, IWenku8WaitForLoginOptions, IWenku8LoginByFormOptions, IWenku8SearchOptions } from './types/opts';
 
 /**
  * Wenku8 瀏覽器客戶端 (Browser Client)
@@ -678,7 +583,7 @@ export class Wenku8Client
 			if (!count)
 			{
 				const text = trimUnsafe(await item.textContent());
-				const categoryMatch = text.match(new zhRegExpWithPluginEnabled(/^(.+?)\s*Tags[：:]$/));
+				const categoryMatch = text.match(RE_TAG_CATEGORY);
 
 				if (categoryMatch)
 				{
@@ -805,9 +710,9 @@ export class Wenku8Client
 				lastUpdateTime = Math.max(lastUpdateTime, lastUpdateTimeRow);
 			}
 
-			const authors = matchTrimmed(text, new zhRegExpWithPluginEnabled(/作者\:([^\n]+)\/分/));
-			const status = matchTrimmed(text, new zhRegExpWithPluginEnabled(/\/(?:(?:状|狀)(?:态|態):|(?:字)(?:数|數):[^\/]+\/)([^\n\s]+)/));
-			const publisher = matchTrimmed(text, new zhRegExpWithPluginEnabled(/\/分(?:类|類)\:([^\n]+)/));
+			const authors = matchTrimmed(text, RE_LIST_ROW_AUTHORS);
+			const status = matchTrimmed(text, RE_LIST_ROW_STATUS);
+			const publisher = matchTrimmed(text, RE_LIST_ROW_PUBLISHER);
 
 			data.push({
 				id: nid,
@@ -862,7 +767,7 @@ export class Wenku8Client
 		{
 			const text = trimUnsafe(await elem.textContent());
 
-			const category = matchTrimmed(text, new zhRegExpWithPluginEnabled(/分(?:类|類)：([^\n]+)/));
+			const category = matchTrimmed(text, RE_BOOK_INFO_CATEGORY);
 
 			if (category)
 			{
@@ -870,7 +775,7 @@ export class Wenku8Client
 				continue;
 			}
 
-			const author = matchTrimmed(text, new zhRegExpWithPluginEnabled(/作者：([^\n]+)/));
+			const author = matchTrimmed(text, RE_BOOK_INFO_AUTHORS);
 
 			if (author)
 			{
@@ -878,7 +783,7 @@ export class Wenku8Client
 				continue;
 			}
 
-			const status = matchTrimmed(text, new zhRegExpWithPluginEnabled(/(?:状|狀)(?:态|態)：([^\n]+)/));
+			const status = matchTrimmed(text, RE_BOOK_INFO_STATUS);
 
 			if (status)
 			{
@@ -886,7 +791,7 @@ export class Wenku8Client
 				continue;
 			}
 
-			const updated = matchTrimmed(text, new zhRegExpWithPluginEnabled(/更新：(\d+\-\d+\-\d+)/));
+			const updated = matchTrimmed(text, RE_BOOK_INFO_UPDATED);
 
 			if (updated)
 			{
@@ -906,7 +811,7 @@ export class Wenku8Client
 		{
 			const hotTextContent = await hotText.textContent() ?? '';
 
-			if (new zhRegExpWithPluginEnabled(/因版权问题|因版權問題/).test(hotTextContent))
+			if (RE_BOOK_INFO_COPYRIGHT.test(hotTextContent))
 			{
 				data.copyright_remove = true;
 			}
@@ -953,7 +858,7 @@ export class Wenku8Client
 		{
 			const tags = trimUnsafe(await hotText.textContent());
 
-			const tagsMatch = tags.match(new zhRegExpWithPluginEnabled(/^作品Tags：([\s\S]*)$/));
+			const tagsMatch = tags.match(RE_BOOK_INFO_TAGS);
 
 			if (tagsMatch)
 			{
@@ -992,7 +897,7 @@ export class Wenku8Client
 
 		if (await info.count())
 		{
-			authors = trimUnsafe((await info.textContent() ?? '').replace(new zhRegExpWithPluginEnabled(/^[^：]+：/g), ''));
+			authors = trimUnsafe((await info.textContent() ?? '').replace(RE_CHAPTER_INFO_PREFIX, ''));
 		}
 
 		const data: IWenku8BookChapters = {

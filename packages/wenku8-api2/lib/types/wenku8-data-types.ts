@@ -1,11 +1,4 @@
-/**
- * Unix 時間戳，單位為秒 (Unix Timestamp in Seconds)
- *
- * 兩份既有 Wenku8 實作皆以秒回傳（`unix()`），沿用以維持欄位單位相容。
- *
- * @example dayjs().unix()
- */
-export type ITimestampUnix = number;
+import { ITimestampUnix } from './types-seg';
 
 /** 排行榜排序方式 (Toplist Sort Type)；值對應 `toplist.php?sort=`，取自站台導覽列實際提供之選項 */
 export type IArticleToplistSortType =
