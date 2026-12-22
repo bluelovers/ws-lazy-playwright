@@ -245,7 +245,7 @@ export function buildWenku8NovelChapterUrl(cid: string, novel_id: string, chapte
 	return new URL(`/novel/${cid}/${novel_id}/${chapter_id}.htm`, WENKU8_ORIGIN).toString();
 }
 
-/** 建立書評詳情 (Review Show) URL */
+/** 建立書評詳情 (Review Show) URL；書評系列 (Review Series) 之詳情端，由書評列表列內連結導入 */
 export function buildWenku8ReviewShowUrl(rid: string): string
 {
 	const url = new URL('/modules/article/reviewshow.php', WENKU8_ORIGIN);
@@ -266,8 +266,8 @@ export function buildWenku8AuthorArticleUrl(author: string): string
 	return url.toString();
 }
 
-/** 建立書評列表 (Book Reviews) URL；`type` 預設 `all` */
-export function buildWenku8BookReviewsUrl(novel_id: string, type = 'all'): string
+/** 建立書評列表 (Review List) URL；書評系列 (Review Series) 之列表端，`type` 預設 `all` */
+export function buildWenku8ReviewListUrl(novel_id: string, type = 'all'): string
 {
 	const url = new URL('/modules/article/reviews.php', WENKU8_ORIGIN);
 

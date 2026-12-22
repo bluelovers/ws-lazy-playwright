@@ -20,9 +20,9 @@ import {
 	buildWenku8ArticleListUrl,
 	buildWenku8AuthorArticleUrl,
 	buildWenku8BookInfoUrl,
-	buildWenku8BookReviewsUrl,
 	buildWenku8LoginUrl,
 	buildWenku8ReaderUrl,
+	buildWenku8ReviewListUrl,
 	buildWenku8ReviewShowUrl,
 	buildWenku8SearchUrl,
 	buildWenku8TagsUrl,
@@ -67,6 +67,12 @@ export class Wenku8Client
 	/** Session 儲存 id；與建立端 `storage.restore.id` 同源，避免存 / 還原 id 錯位 */
 	protected readonly _storageId: IStorageID;
 
+	/** 停用載入除圖片與頁面以外資源 (Block Non-Image Resources) */
+	protected readonly _blockNonImageResources: boolean;
+
+	/** 停用載入圖片 (Block Images) */
+	protected readonly _blockImages: boolean;
+
 	/** 已被動記錄之 CF 觸發路徑 (CF-Triggered Pathnames)；後續導航一律避免 */
 	protected readonly _cfBlockedPaths = new Set<string>();
 
@@ -76,6 +82,8 @@ export class Wenku8Client
 	{
 		this.automation = automation;
 		this._storageId = options.storageId ?? WENKU8_STORAGE_ID;
+		this._blockNonImageResources = options.blockNonImageResources ?? false;
+		this._blockImages = options.blockImages ?? false;
 	}
 
 	/** 主分頁 (Main Page)；導航後由 `automation` 統一追蹤 */
@@ -119,7 +127,62 @@ export class Wenku8Client
 			},
 		]);
 
+		await this._setupResourceBlocking();
+
 		return this;
+	}
+
+	/**
+	 * 掛載資源載入控制 (Resource Blocking Route)
+	 *
+	 * 於 context 級攔截全部請求：
+	 *
+	 * - `document`（頁面）永遠放行
+	 * - `blockNonImageResources`：其餘非圖片資源（腳本、樣式、字型、XHR …）一律中止
+	 * - `blockImages`：中止頁面圖片載入且不觸發下載；主動請求下載不經頁面路由，不受影響
+	 *
+	 * 兩開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過。
+	 */
+	protected async _setupResourceBlocking(): Promise<void>
+	{
+		if (!this._blockNonImageResources && !this._blockImages)
+		{
+			return;
+		}
+
+		await this.automation.context.route('**/*', async (route) =>
+		{
+			const resourceType = route.request().resourceType();
+
+			if (resourceType === 'document')
+			{
+				await route.continue();
+				return;
+			}
+
+			if (resourceType === 'image')
+			{
+				if (this._blockImages)
+				{
+					/** 阻擋頁面圖片載入且不觸發下載；主動請求下載不經頁面路由，不受影響 */
+					await route.abort();
+				}
+				else
+				{
+					await route.continue();
+				}
+
+				return;
+			}
+
+			if (this._blockNonImageResources)
+			{
+				await route.abort();
+				return;
+			}
+
+			await route.continue();
+		});
 	}
 
 	/** 關閉底層瀏覽器自動化資源 */
@@ -651,6 +714,8 @@ export class Wenku8Client
 	/**
 	 * 讀取書評詳情 (Review Show)
 	 *
+	 * 書評系列 (Review Series) 之詳情端，由 {@link Wenku8Client.reviewList} 列內連結導入。
+	 *
 	 * TODO: 未實裝——目前僅以導航 (goto) 作為佔位實作，後續補上資料解析與回傳型別
 	 */
 	async reviewShow(rid: string): Promise<void>
@@ -669,16 +734,18 @@ export class Wenku8Client
 	}
 
 	/**
-	 * 讀取書評列表 (Book Reviews)
+	 * 讀取書評列表 (Review List)
+	 *
+	 * 書評系列 (Review Series) 之列表端，列內連結指向 {@link Wenku8Client.reviewShow} 詳情。
 	 *
 	 * TODO: 未實裝——目前僅以導航 (goto) 作為佔位實作，後續補上資料解析與回傳型別
 	 *
 	 * @param novel_id - 小說編號
 	 * @param type - 評選類型；預設 `all`
 	 */
-	async bookReviews(novel_id: string, type?: string): Promise<void>
+	async reviewList(novel_id: string, type?: string): Promise<void>
 	{
-		await this._goto(buildWenku8BookReviewsUrl(novel_id, type));
+		await this._goto(buildWenku8ReviewListUrl(novel_id, type));
 	}
 
 	/** 解析列表頁的書目列與分頁資訊 */

@@ -50,4 +50,19 @@ export interface IWenku8ClientOptions
 {
 	/** Session 儲存 id；預設 {@link WENKU8_STORAGE_ID}，須與建立端 `storage.restore.id` 一致 */
 	storageId?: IStorageID;
+	/**
+	 * 停用載入除圖片與頁面以外的任何資源 (Block Non-Image Resources)
+	 *
+	 * 於 context 級攔截：僅放行 `document`（頁面）與 `image`（圖片），
+	 * 其餘（腳本、樣式、字型、XHR …）一律中止。
+	 * 注意：停用腳本可能使 CF 挑戰無法自然通過。
+	 */
+	blockNonImageResources?: boolean;
+	/**
+	 * 停用載入圖片 (Block Images)
+	 *
+	 * 於頁面層中止圖片載入且不觸發下載；主動請求下載（不經頁面路由）不受影響；
+	 * 與 {@link IWenku8ClientOptions.blockNonImageResources} 可同時啟用。
+	 */
+	blockImages?: boolean;
 }

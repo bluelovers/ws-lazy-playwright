@@ -2,20 +2,29 @@ import { createBrowserAutomation } from 'lazy-playwright-impl/lib';
 import type { ICreateBrowserAutomationOptions } from 'lazy-playwright-impl/lib/types/types';
 import { Wenku8Client } from './client';
 import { WENKU8_STORAGE_ID } from './types/const';
+import type { IWenku8ClientOptions } from './types/opts';
+
+/** 工廠選項：自動化啟動選項 + 資源載入控制 (Resource Blocking)；`storageId` 由 `storage.restore.id` 同源導出 */
+export type ICreateWenku8ClientOptions = ICreateBrowserAutomationOptions & Pick<
+	IWenku8ClientOptions,
+	'blockNonImageResources' | 'blockImages'
+>;
 
 /**
  * 建立並初始化 Wenku8 客戶端
  *
- * @param options - `createBrowserAutomation` 的瀏覽器啟動選項；省略時使用預設引擎。
+ * @param options - `createBrowserAutomation` 的瀏覽器啟動選項與資源載入控制開關；省略時使用預設引擎。
  *   **必須提供 `storage.fileStorageOptions`（或 `storage.persist`）**——檔案後端無穩定的預設根目錄，
  *   由呼叫端指定絕對路徑以避免儲存位置隨工作目錄漂移。
  * @returns 已套用 Wenku8 Cookie 的 {@link Wenku8Client}
  */
-export async function createWenku8Client(options?: ICreateBrowserAutomationOptions): Promise<Wenku8Client>
+export async function createWenku8Client(options?: ICreateWenku8ClientOptions): Promise<Wenku8Client>
 {
-	const storage = _normalizeStorageOptions(options?.storage);
+	const { blockNonImageResources, blockImages, ...automationOptions } = options ?? {};
+
+	const storage = _normalizeStorageOptions(automationOptions.storage);
 	const automation = await createBrowserAutomation({
-		...options,
+		...automationOptions,
 		storage,
 	});
 
@@ -25,7 +34,7 @@ export async function createWenku8Client(options?: ICreateBrowserAutomationOptio
 		? restore.id
 		: undefined;
 
-	return new Wenku8Client(automation, { storageId })
+	return new Wenku8Client(automation, { storageId, blockNonImageResources, blockImages })
 		.init();
 }
 
