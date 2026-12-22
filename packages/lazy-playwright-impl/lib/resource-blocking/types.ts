@@ -94,7 +94,7 @@ export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOth
 	install(context: BrowserContext): Promise<void>;
 
 	/** 執行期註冊鈎子 (Register Hook)；依註冊序排於初始 hook 之後，重複註冊同一函式會被忽略，`once` 於呼叫過一次後自動移除 */
-	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): this;
+	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): () => void;
 	/** 執行期取消註冊指定鈎子 (Unregister Hook)；回傳是否移除成功 */
 	unregister(hook: IResourceBlockingHook): boolean;
 }

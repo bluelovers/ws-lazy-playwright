@@ -292,19 +292,21 @@ test('執行期註冊／取消註冊與多 hook 依序執行', async (t: test.Te
 			return undefined;
 		};
 
-		blocking.register(noopHook);
-		blocking.register(allowImageHook);
+		const unregisterNoop = blocking.register(noopHook);
+		const unregisterAllow = blocking.register(allowImageHook);
 
 		await page.goto(`${origin}/?v=2`);
 		t.assert.strictEqual(hits['/img.svg'], 1, '註冊後 hook 鏈依序執行並放行圖片');
 
-		/** 執行期取消註冊：回到靜態阻擋 */
-		t.assert.strictEqual(blocking.unregister(allowImageHook), true, '取消註冊應成功');
-		t.assert.strictEqual(blocking.unregister(allowImageHook), false, '重複取消應回傳 false');
+		/** 以回傳的取消註冊函式移除：回到靜態阻擋 */
+		unregisterAllow();
+		t.assert.strictEqual(blocking.unregister(allowImageHook), false, '經由函式取消後應回傳 false');
 
 		await page.goto(`${origin}/?v=3`);
 		t.assert.strictEqual(hits['/img.svg'], 1, '取消註冊後圖片零新增命中（回到靜態阻擋）');
 		t.assert.strictEqual(hits['/'], 3, '三次導航皆應完成');
+
+		unregisterNoop();
 	});
 
 	console.log('[執行期註冊/取消]', hits);

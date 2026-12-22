@@ -67,7 +67,12 @@ export class ResourceBlocking implements IResourceBlocking
 		return this._ensureInstalled(context);
 	}
 
-	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): this
+	/**
+	 * 執行期註冊鈎子 (Register Hook)
+	 *
+	 * 回傳取消註冊函式，呼叫後即移除該鈎子；重複註冊同一函式會被忽略。
+	 */
+	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): () => void
 	{
 		if (!this._runtimeHooks.includes(hook))
 		{
@@ -90,7 +95,10 @@ export class ResourceBlocking implements IResourceBlocking
 			}
 		}
 
-		return this;
+		return () =>
+		{
+			this.unregister(hook);
+		};
 	}
 
 	unregister(hook: IResourceBlockingHook): boolean
