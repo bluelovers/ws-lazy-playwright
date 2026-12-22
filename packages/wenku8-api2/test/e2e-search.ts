@@ -45,7 +45,7 @@ async function main()
 	}
 	finally
 	{
-		await client.close();
+		// await client.close();
 	}
 }
 

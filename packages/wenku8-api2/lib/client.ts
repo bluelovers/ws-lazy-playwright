@@ -18,12 +18,16 @@ import type {
 } from './types/wenku8-data-types';
 import {
 	buildWenku8ArticleListUrl,
+	buildWenku8AuthorArticleUrl,
 	buildWenku8BookInfoUrl,
+	buildWenku8BookReviewsUrl,
 	buildWenku8LoginUrl,
 	buildWenku8ReaderUrl,
+	buildWenku8ReviewShowUrl,
 	buildWenku8SearchUrl,
 	buildWenku8TagsUrl,
 	buildWenku8ToplistUrl,
+	isWenku8LoginFreeUrl,
 	matchWenku8Href,
 	WENKU8_HOME_URL,
 	WENKU8_ORIGIN,
@@ -127,16 +131,22 @@ export class Wenku8Client
 	/**
 	 * 導航至目標 URL；沿用主分頁，頁面不存在時自動建立；不保留導航結果
 	 *
-	 * 先前已觸發 CF 的路徑直接以 {@link Wenku8CloudflareBlockedPathError} 拒絕導航，
-	 * 避免再次觸發、累積失敗。
+	 * 先前已觸發 CF 的路徑直接以 {@link Wenku8CloudflareBlockedPathError} 拒絕導航；
+	 * 免登入路徑（{@link isWenku8LoginFreeUrl}）直接導航，其餘路徑先檢查登入狀態，
+	 * 未登入時等待手動登入完成後才執行（`requireLogin: false` 供內部導向豁免）。
 	 */
-	protected async _goto(url: string)
+	protected async _goto(url: string, options: { requireLogin?: boolean } = {})
 	{
 		const { pathname } = new URL(url);
 
 		if (this._cfBlockedPaths.has(pathname))
 		{
 			throw new Wenku8CloudflareBlockedPathError(url);
+		}
+
+		if (options.requireLogin !== false && !isWenku8LoginFreeUrl(url))
+		{
+			await this._ensureLogin();
 		}
 
 		await this.automation.goto(url, {
@@ -214,6 +224,20 @@ export class Wenku8Client
 			.isVisible()
 			.catch(() => false)
 		;
+	}
+
+	/**
+	 * 導航前確保已登入 (Ensure Login)
+	 *
+	 * 未登入時等待使用者於瀏覽器完成手動登入（預設逾時 5 分鐘），
+	 * 供需要登入才可瀏覽的路徑於執行前完成檢查與等待。
+	 */
+	protected async _ensureLogin(): Promise<void>
+	{
+		if (!await this.isLogin())
+		{
+			await this.waitForLogin();
+		}
 	}
 
 	/**
@@ -423,13 +447,14 @@ export class Wenku8Client
 	/**
 	 * 檢查目前是否已登入 (Is Login)
 	 *
-	 * 尚未處於站內頁面時自動導向 {@link WENKU8_HOME_URL} 判斷。
+	 * 尚未處於站內頁面時自動導向 {@link WENKU8_HOME_URL} 判斷
+	 * （`requireLogin: false` 豁免導航前的登入檢查，避免與本方法遞迴）。
 	 */
 	async isLogin(): Promise<boolean>
 	{
 		if (!this._isWenku8Page())
 		{
-			await this._goto(WENKU8_HOME_URL);
+			await this._goto(WENKU8_HOME_URL, { requireLogin: false });
 		}
 
 		return this._detectLoggedIn();
@@ -494,7 +519,8 @@ export class Wenku8Client
 			return true;
 		}
 
-		await this._goto(buildWenku8LoginUrl(opts.jumpurl));
+		/** 登入頁本身無需登入檢查（豁免以免於表單前等待手動登入） */
+		await this._goto(buildWenku8LoginUrl(opts.jumpurl), { requireLogin: false });
 
 		const page = this.page;
 		const form = page.locator('form[name="frmlogin"]');
@@ -620,6 +646,39 @@ export class Wenku8Client
 		}
 
 		return groups;
+	}
+
+	/**
+	 * 讀取書評詳情 (Review Show)
+	 *
+	 * TODO: 未實裝——目前僅以導航 (goto) 作為佔位實作，後續補上資料解析與回傳型別
+	 */
+	async reviewShow(rid: string): Promise<void>
+	{
+		await this._goto(buildWenku8ReviewShowUrl(rid));
+	}
+
+	/**
+	 * 讀取作者作品列表 (Author Articles)
+	 *
+	 * TODO: 未實裝——目前僅以導航 (goto) 作為佔位實作，後續補上資料解析與回傳型別
+	 */
+	async authorArticles(author: string): Promise<void>
+	{
+		await this._goto(buildWenku8AuthorArticleUrl(author));
+	}
+
+	/**
+	 * 讀取書評列表 (Book Reviews)
+	 *
+	 * TODO: 未實裝——目前僅以導航 (goto) 作為佔位實作，後續補上資料解析與回傳型別
+	 *
+	 * @param novel_id - 小說編號
+	 * @param type - 評選類型；預設 `all`
+	 */
+	async bookReviews(novel_id: string, type?: string): Promise<void>
+	{
+		await this._goto(buildWenku8BookReviewsUrl(novel_id, type));
 	}
 
 	/** 解析列表頁的書目列與分頁資訊 */

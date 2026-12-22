@@ -98,6 +98,26 @@ export function matchWenku8Href(href: string | null | undefined): IWenku8UrlMatc
 	return href ? matchWenku8Url(href) : null;
 }
 
+/**
+ * 免登入路徑 (Login-Free Path) 模式
+ *
+ * 站台對訪客全面轉址登入，僅下列頁面形態直接開放（實站驗證之清單）。
+ */
+export const WENKU8_LOGIN_FREE_PATTERNS: readonly RegExp[] = [
+	/\/book\/\d+\.htm/,
+	/\/novel\/\d+\/\d+\/index\.htm/,
+	/\/novel\/\d+\/\d+\/\d+\.htm/,
+	/\/modules\/article\/reviewshow\.php/,
+	/\/modules\/article\/authorarticle\.php/,
+	/\/modules\/article\/reviews\.php/,
+];
+
+/** 判斷 URL 是否為免登入路徑（訪客可直接瀏覽，導航前無需等待登入） */
+export function isWenku8LoginFreeUrl(url: string): boolean
+{
+	return WENKU8_LOGIN_FREE_PATTERNS.some(pattern => pattern.test(url));
+}
+
 /** 建立小說列表頁 URL；空值參數不寫入 query */
 export function buildWenku8ArticleListUrl(params: IWenku8ArticleListParams = {}): string
 {
@@ -203,6 +223,56 @@ export function buildWenku8SearchUrl(params: {
 	const url = new URL('/modules/article/search.php', WENKU8_ORIGIN);
 
 	url.search = `searchtype=${params.searchtype}&searchkey=${urlencode(params.searchkey, 'gbk')}&page=${params.page}`;
+
+	return url.toString();
+}
+
+/** 建立靜態書頁 (Book Page) URL */
+export function buildWenku8BookPageUrl(novel_id: string): string
+{
+	return new URL(`/book/${novel_id}.htm`, WENKU8_ORIGIN).toString();
+}
+
+/** 建立靜態章節索引頁 (Novel Index) URL */
+export function buildWenku8NovelIndexUrl(cid: string, novel_id: string): string
+{
+	return new URL(`/novel/${cid}/${novel_id}/index.htm`, WENKU8_ORIGIN).toString();
+}
+
+/** 建立靜態章節頁 (Novel Chapter) URL */
+export function buildWenku8NovelChapterUrl(cid: string, novel_id: string, chapter_id: string): string
+{
+	return new URL(`/novel/${cid}/${novel_id}/${chapter_id}.htm`, WENKU8_ORIGIN).toString();
+}
+
+/** 建立書評詳情 (Review Show) URL */
+export function buildWenku8ReviewShowUrl(rid: string): string
+{
+	const url = new URL('/modules/article/reviewshow.php', WENKU8_ORIGIN);
+
+	url.searchParams.set('rid', rid);
+
+	return url.toString();
+}
+
+/** 建立作者作品列表 (Author Articles) URL；`author` 以 GBK 編碼（站台以 GBK 解析 query） */
+export function buildWenku8AuthorArticleUrl(author: string): string
+{
+	const url = new URL('/modules/article/authorarticle.php', WENKU8_ORIGIN);
+
+	/** 與搜尋相同：GBK 百分比編碼須以字串組接，經 `searchParams.set` 會被二次編碼 */
+	url.search = `author=${urlencode(author, 'gbk')}`;
+
+	return url.toString();
+}
+
+/** 建立書評列表 (Book Reviews) URL；`type` 預設 `all` */
+export function buildWenku8BookReviewsUrl(novel_id: string, type = 'all'): string
+{
+	const url = new URL('/modules/article/reviews.php', WENKU8_ORIGIN);
+
+	url.searchParams.set('aid', novel_id);
+	url.searchParams.set('type', type);
 
 	return url.toString();
 }
