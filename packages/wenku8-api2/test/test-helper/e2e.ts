@@ -1,7 +1,8 @@
 import type { Page } from 'playwright';
 import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
 import { createWenku8Client } from '../../lib';
-import { WENKU8_STORAGE_ID, type Wenku8Client } from '../../lib/client';
+import { type Wenku8Client } from '../../lib/client';
+import { WENKU8_STORAGE_ID } from '../../lib/types/const';
 
 /**
  * 以既有用法建立 e2e 用戶端

@@ -7,11 +7,11 @@
     "noPropertyAccessFromIndexSignature": false,
     "ignoreDeprecations": "6.0",
     // "baseUrl": ".",
-    "paths": {
-      "#/*": ["./*"]
-    },
+    // "paths": {
+    //   "#/*": ["./*"]
+    // },
     "types": [
-      "jest",
+      // "jest",
       "node"
     ]
   },
