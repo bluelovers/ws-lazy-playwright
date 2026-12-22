@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
+import { zhRegExpWithPluginEnabled } from 'regexp-cjk-with-plugin-enabled';
 import type { IStorageID } from '@lazy-playwright/storage/lib/types';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
 import type {
@@ -677,7 +678,7 @@ export class Wenku8Client
 			if (!count)
 			{
 				const text = trimUnsafe(await item.textContent());
-				const categoryMatch = text.match(/^(.+?)\s*Tags[：:]$/);
+				const categoryMatch = text.match(new zhRegExpWithPluginEnabled(/^(.+?)\s*Tags[：:]$/));
 
 				if (categoryMatch)
 				{
@@ -804,9 +805,9 @@ export class Wenku8Client
 				lastUpdateTime = Math.max(lastUpdateTime, lastUpdateTimeRow);
 			}
 
-			const authors = matchTrimmed(text, /作者\:([^\n]+)\/分/);
-			const status = matchTrimmed(text, /\/(?:(?:状|狀)(?:态|態):|(?:字)(?:数|數):[^\/]+\/)([^\n\s]+)/);
-			const publisher = matchTrimmed(text, /\/分(?:类|類)\:([^\n]+)/);
+			const authors = matchTrimmed(text, new zhRegExpWithPluginEnabled(/作者\:([^\n]+)\/分/));
+			const status = matchTrimmed(text, new zhRegExpWithPluginEnabled(/\/(?:(?:状|狀)(?:态|態):|(?:字)(?:数|數):[^\/]+\/)([^\n\s]+)/));
+			const publisher = matchTrimmed(text, new zhRegExpWithPluginEnabled(/\/分(?:类|類)\:([^\n]+)/));
 
 			data.push({
 				id: nid,
@@ -861,7 +862,7 @@ export class Wenku8Client
 		{
 			const text = trimUnsafe(await elem.textContent());
 
-			const category = matchTrimmed(text, /分(?:类|類)：([^\n]+)/);
+			const category = matchTrimmed(text, new zhRegExpWithPluginEnabled(/分(?:类|類)：([^\n]+)/));
 
 			if (category)
 			{
@@ -869,7 +870,7 @@ export class Wenku8Client
 				continue;
 			}
 
-			const author = matchTrimmed(text, /作者：([^\n]+)/);
+			const author = matchTrimmed(text, new zhRegExpWithPluginEnabled(/作者：([^\n]+)/));
 
 			if (author)
 			{
@@ -877,7 +878,7 @@ export class Wenku8Client
 				continue;
 			}
 
-			const status = matchTrimmed(text, /(?:状|狀)(?:态|態)：([^\n]+)/);
+			const status = matchTrimmed(text, new zhRegExpWithPluginEnabled(/(?:状|狀)(?:态|態)：([^\n]+)/));
 
 			if (status)
 			{
@@ -885,7 +886,7 @@ export class Wenku8Client
 				continue;
 			}
 
-			const updated = matchTrimmed(text, /更新：(\d+\-\d+\-\d+)/);
+			const updated = matchTrimmed(text, new zhRegExpWithPluginEnabled(/更新：(\d+\-\d+\-\d+)/));
 
 			if (updated)
 			{
@@ -905,7 +906,7 @@ export class Wenku8Client
 		{
 			const hotTextContent = await hotText.textContent() ?? '';
 
-			if (/因版权问题|因版權問題/.test(hotTextContent))
+			if (new zhRegExpWithPluginEnabled(/因版权问题|因版權問題/).test(hotTextContent))
 			{
 				data.copyright_remove = true;
 			}
@@ -952,7 +953,7 @@ export class Wenku8Client
 		{
 			const tags = trimUnsafe(await hotText.textContent());
 
-			const tagsMatch = tags.match(/^作品Tags：([\s\S]*)$/);
+			const tagsMatch = tags.match(new zhRegExpWithPluginEnabled(/^作品Tags：([\s\S]*)$/));
 
 			if (tagsMatch)
 			{
@@ -991,7 +992,7 @@ export class Wenku8Client
 
 		if (await info.count())
 		{
-			authors = trimUnsafe((await info.textContent() ?? '').replace(/^[^：]+：/g, ''));
+			authors = trimUnsafe((await info.textContent() ?? '').replace(new zhRegExpWithPluginEnabled(/^[^：]+：/g), ''));
 		}
 
 		const data: IWenku8BookChapters = {
