@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from 'playwright';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
-import { EnumResourceBlockingDecision, type IResourceBlockingOptions } from 'lazy-playwright-impl/lib/resource-blocking/types';
+import { EnumResourceBlockingDecision, type IResourceBlockingHook, type IResourceBlockingOptions } from 'lazy-playwright-impl/lib/resource-blocking/types';
 import { EnumHttpMethod, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
 import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
 import { createWenku8Client, ICreateWenku8ClientOptions } from '../lib';
@@ -34,7 +34,7 @@ const server = createServer((req, res) =>
 
 	if (pathname === '/')
 	{
-		res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+		res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
 		res.end('<!doctype html><link rel="stylesheet" href="/style.css"><img src="/img.svg"><script src="/app.js"></script>');
 
 		return;
@@ -42,7 +42,7 @@ const server = createServer((req, res) =>
 
 	if (pathname === '/style.css')
 	{
-		res.writeHead(200, { 'content-type': 'text/css' });
+		res.writeHead(200, { 'content-type': 'text/css', 'cache-control': 'no-store' });
 		res.end('body{}');
 
 		return;
@@ -50,7 +50,7 @@ const server = createServer((req, res) =>
 
 	if (pathname === '/img.svg')
 	{
-		res.writeHead(200, { 'content-type': 'image/svg+xml' });
+		res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
 		res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>');
 
 		return;
@@ -58,7 +58,7 @@ const server = createServer((req, res) =>
 
 	if (pathname === '/app.js')
 	{
-		res.writeHead(200, { 'content-type': 'text/javascript' });
+		res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
 		res.end('globalThis.__appExecuted = true;');
 
 		return;
@@ -87,7 +87,7 @@ after(async () =>
 /** 以指定資源載入控制開關建立用戶端並開頁，測試結束後關閉瀏覽器 */
 async function _withBlockingPage(
 	blocking: ICreateWenku8ClientOptions,
-	fn: (page: Page) => Promise<void>,
+	fn: (page: Page, client: Wenku8Client) => Promise<void>,
 ): Promise<void>
 {
 	const client: Wenku8Client = await createE2EClient({
@@ -104,7 +104,7 @@ async function _withBlockingPage(
 		const automation = Reflect.get(client, 'automation') as AbstractBrowserAutomation;
 		const page = await automation.newPage();
 
-		await fn(page);
+		await fn(page, client);
 	}
 	finally
 	{
@@ -235,13 +235,13 @@ test('hook：逐請求動態放行與阻擋', async (t: test.TestContext) =>
 				/** 動態放行：覆寫靜態的圖片阻擋 */
 				if (info.resourceType === EnumPlaywrightResourceType.Image)
 				{
-					return EnumResourceBlockingDecision.allow;
+					return { decision: EnumResourceBlockingDecision.allow };
 				}
 
 				/** 動態阻擋：靜態未阻擋的腳本 */
 				if (info.resourceType === EnumPlaywrightResourceType.Script)
 				{
-					return EnumResourceBlockingDecision.block;
+					return { decision: EnumResourceBlockingDecision.block };
 				}
 
 				/** undefined：沿用靜態預設（樣式放行） */
@@ -266,4 +266,46 @@ test('hook：逐請求動態放行與阻擋', async (t: test.TestContext) =>
 	});
 
 	console.log('[hook 動態放行/阻擋]', hits);
+});
+
+test('執行期註冊／取消註冊與多 hook 依序執行', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({ resourceBlocking: { blockImages: true } }, async (page, client) =>
+	{
+		const blocking = client.resourceBlocking;
+
+		/** 初始導航：靜態阻擋圖片（尚無 hook） */
+		await page.goto(`${origin}/`);
+		t.assert.strictEqual(hits['/img.svg'], 0, '初始應由靜態阻擋圖片');
+
+		/** 執行期註冊：noop（無判決 → 交由後續） 與 放行圖片，依序執行 */
+		const noopHook: IResourceBlockingHook = () => ({});
+		const allowImageHook: IResourceBlockingHook = (info) =>
+		{
+			if (info.resourceType === EnumPlaywrightResourceType.Image)
+			{
+				return { decision: EnumResourceBlockingDecision.allow };
+			}
+
+			return undefined;
+		};
+
+		blocking.register(noopHook);
+		blocking.register(allowImageHook);
+
+		await page.goto(`${origin}/?v=2`);
+		t.assert.strictEqual(hits['/img.svg'], 1, '註冊後 hook 鏈依序執行並放行圖片');
+
+		/** 執行期取消註冊：回到靜態阻擋 */
+		t.assert.strictEqual(blocking.unregister(allowImageHook), true, '取消註冊應成功');
+		t.assert.strictEqual(blocking.unregister(allowImageHook), false, '重複取消應回傳 false');
+
+		await page.goto(`${origin}/?v=3`);
+		t.assert.strictEqual(hits['/img.svg'], 1, '取消註冊後圖片零新增命中（回到靜態阻擋）');
+		t.assert.strictEqual(hits['/'], 3, '三次導航皆應完成');
+	});
+
+	console.log('[執行期註冊/取消]', hits);
 });

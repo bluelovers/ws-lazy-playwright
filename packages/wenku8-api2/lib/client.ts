@@ -89,6 +89,12 @@ export class Wenku8Client
 		return this.automation.page;
 	}
 
+	/** 資源載入控制 (Resource Blocking)；供執行期註冊／取消註冊 hook */
+	get resourceBlocking(): ResourceBlocking
+	{
+		return this._resourceBlocking;
+	}
+
 	/** 已被動記錄之 CF 觸發路徑；供觀察與除錯 */
 	get cfBlockedPaths(): readonly string[]
 	{

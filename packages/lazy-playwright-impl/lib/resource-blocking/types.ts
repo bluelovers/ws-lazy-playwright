@@ -31,15 +31,22 @@ export interface IResourceBlockingRequestInfo
 	route: Route;
 }
 
+/** 鈎子回傳 (Resource Blocking Hook Result)：攜帶判決的物件 */
+export interface IResourceBlockingHookResult
+{
+	/** 判決；未提供（`undefined`）時交由後續鈎子或靜態預設 */
+	decision?: EnumResourceBlockingDecision;
+}
+
 /**
  * 動態放行／阻擋鈎子 (Resource Blocking Hook)
  *
  * 逐請求判決：{@link EnumResourceBlockingDecision.allow} / {@link EnumResourceBlockingDecision.block}
- * 覆寫靜態開關，`undefined` 沿用靜態預設；可為非同步。
+ * 覆寫靜態開關；回傳無判決之物件或 `undefined` 時交由後續鈎子，全部無判決則沿用靜態預設；可為非同步。
  */
 export type IResourceBlockingHook = (
 	info: IResourceBlockingRequestInfo,
-) => ITSResolvable<EnumResourceBlockingDecision | undefined>;
+) => ITSResolvable<IResourceBlockingHookResult | undefined>;
 
 /** 資源載入控制選項 (Resource Blocking Options) */
 export interface IResourceBlockingOptions
@@ -75,4 +82,9 @@ export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOth
 
 	/** 於 context 上接線；重複呼叫同一 context 不會重複註冊，未啟用時為 no-op */
 	install(context: BrowserContext): Promise<void>;
+
+	/** 執行期註冊鈎子 (Register Hook)；依註冊序排於初始 hook 之後，重複註冊同一函式會被忽略 */
+	register(hook: IResourceBlockingHook): this;
+	/** 執行期取消註冊指定鈎子 (Unregister Hook)；回傳是否移除成功 */
+	unregister(hook: IResourceBlockingHook): boolean;
 }

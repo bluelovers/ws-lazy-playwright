@@ -5,6 +5,7 @@ import {
 	type IResourceBlocking,
 	type IResourceBlockingHook,
 	type IResourceBlockingOptions,
+	type IResourceBlockingRequestInfo,
 } from './types';
 
 /**
@@ -15,7 +16,8 @@ import {
  * - `document`（頁面）永遠放行
  * - `blockImages`：中止頁面圖片載入且不觸發下載；主動請求下載不經頁面路由，不受影響
  * - `blockNonImageResources`：其餘非圖片資源（腳本、樣式、字型、XHR …）一律中止
- * - `hook`：逐請求動態放行（`'allow'`）或阻擋（`'block'`），`undefined` 沿用靜態預設
+ * - `hook` 鏈：初始 hook 與執行期 `register` 之鈎子依序執行，首個給出判決者決定結果，
+ *   皆無判決則沿用靜態預設
  *
  * 靜態開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過。
  * 接線模式與 `bridge` 模組一致（`install(context)` 幂等，重複呼叫不重複註冊）。
@@ -25,8 +27,14 @@ export class ResourceBlocking implements IResourceBlocking
 	readonly blockNonImageResources: boolean;
 	readonly blockImages: boolean;
 
-	/** 動態放行／阻擋鈎子；可於執行期替換（需已接線） */
-	hook?: IResourceBlockingHook;
+	/** 初始 hook（建構時提供，執行期鈎子鏈之首） */
+	readonly hook?: IResourceBlockingHook;
+
+	/** 執行期註冊之鈎子 (Runtime Hooks)；依註冊序執行 */
+	protected readonly _runtimeHooks: IResourceBlockingHook[] = [];
+
+	/** 已接線的 context；供後續 `register` 補掛路由 */
+	protected readonly _contexts = new Set<BrowserContext>();
 
 	/** 以 Promise 記錄安裝狀態，避免重複註冊路由 */
 	protected readonly _installed = new WeakMap<BrowserContext, Promise<void>>();
@@ -36,14 +44,56 @@ export class ResourceBlocking implements IResourceBlocking
 		this.blockNonImageResources = options.blockNonImageResources ?? false;
 		this.blockImages = options.blockImages ?? false;
 		this.hook = options.hook;
+
+		if (options.hook)
+		{
+			this._runtimeHooks.push(options.hook);
+		}
 	}
 
 	get enabled(): boolean
 	{
-		return this.blockNonImageResources || this.blockImages || this.hook != null;
+		return this.blockNonImageResources || this.blockImages || this._runtimeHooks.length > 0;
 	}
 
 	install(context: BrowserContext): Promise<void>
+	{
+		this._contexts.add(context);
+
+		return this._ensureInstalled(context);
+	}
+
+	register(hook: IResourceBlockingHook): this
+	{
+		if (!this._runtimeHooks.includes(hook))
+		{
+			this._runtimeHooks.push(hook);
+
+			/** 初始完全未啟用時 `install` 為 no-op：註冊後補掛已接線的 context */
+			for (const context of this._contexts)
+			{
+				void this._ensureInstalled(context);
+			}
+		}
+
+		return this;
+	}
+
+	unregister(hook: IResourceBlockingHook): boolean
+	{
+		const index = this._runtimeHooks.indexOf(hook);
+
+		if (index === -1)
+		{
+			return false;
+		}
+
+		this._runtimeHooks.splice(index, 1);
+
+		return true;
+	}
+
+	protected _ensureInstalled(context: BrowserContext): Promise<void>
 	{
 		if (!this.enabled)
 		{
@@ -71,16 +121,19 @@ export class ResourceBlocking implements IResourceBlocking
 		const request = route.request();
 		const resourceType = request.resourceType() as EnumPlaywrightResourceType;
 
-		/** 動態判決鈎子：allow / block 覆寫靜態開關，undefined 沿用靜態預設 */
-		if (this.hook)
+		const info: IResourceBlockingRequestInfo = {
+			url: request.url(),
+			resourceType,
+			method: request.method() as EnumHttpMethod,
+			request,
+			route,
+		};
+
+		/** 鈎子鏈依序執行：首個給出判決者決定結果，皆無判決則沿用靜態預設（快照迭代，容忍執行中增刪） */
+		for (const hook of [...this._runtimeHooks])
 		{
-			const decision = await this.hook({
-				url: request.url(),
-				resourceType,
-				method: request.method() as EnumHttpMethod,
-				request,
-				route,
-			});
+			const result = await hook(info);
+			const decision = result?.decision;
 
 			if (decision === EnumResourceBlockingDecision.allow)
 			{
