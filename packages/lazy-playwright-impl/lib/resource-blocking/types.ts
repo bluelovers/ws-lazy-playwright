@@ -1,4 +1,32 @@
-import type { BrowserContext } from 'playwright';
+import type { BrowserContext, Request, Route } from 'playwright';
+import type { ITSPickRequiredAndPartialOther, ITSPickPartialAndRequiredOther } from 'ts-type';
+
+/** 資源載入控制的動態判決 (Resource Blocking Decision)：放行或阻擋 */
+export type IResourceBlockingDecision = 'allow' | 'block';
+
+/** 動態判決鈎子收到的請求資訊 (Resource Blocking Request Info) */
+export interface IResourceBlockingRequestInfo
+{
+	/** 請求 URL */
+	url: string;
+	/** 資源類型（`document` / `image` / `script` / `stylesheet` …） */
+	resourceType: ReturnType<Request['resourceType']>;
+	/** HTTP 方法 */
+	method: string;
+	/** 原始請求；供進階判斷 */
+	request: Request;
+	/** 原始路由；供進階控制 */
+	route: Route;
+}
+
+/**
+ * 動態放行／阻擋鈎子 (Resource Blocking Hook)
+ *
+ * 逐請求判決：`'allow'` / `'block'` 覆寫靜態開關，`undefined` 沿用靜態預設；可為非同步。
+ */
+export type IResourceBlockingHook = (
+	info: IResourceBlockingRequestInfo,
+) => IResourceBlockingDecision | undefined | Promise<IResourceBlockingDecision | undefined>;
 
 /** 資源載入控制選項 (Resource Blocking Options) */
 export interface IResourceBlockingOptions
@@ -17,12 +45,19 @@ export interface IResourceBlockingOptions
 	 * 中止頁面圖片載入且不觸發下載；主動請求下載（不經頁面路由）不受影響。
 	 */
 	blockImages?: boolean;
+	/**
+	 * 動態放行／阻擋鈎子 (Resource Blocking Hook)
+	 *
+	 * 逐請求判決並覆寫靜態開關；需於建構時提供或任一靜態開關啟用
+	 * （`install` 於完全未啟用時為 no-op）。
+	 */
+	hook?: IResourceBlockingHook;
 }
 
 /** 資源載入控制介面：於 context 級攔截資源 (Resource Blocking) */
-export interface IResourceBlocking extends Readonly<Required<IResourceBlockingOptions>>
+export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOther<IResourceBlockingOptions, 'hook'>>
 {
-	/** 兩開關是否至少啟用其一 */
+	/** 任一靜態開關或 hook 是否已提供 */
 	readonly enabled: boolean;
 
 	/** 於 context 上接線；重複呼叫同一 context 不會重複註冊，未啟用時為 no-op */

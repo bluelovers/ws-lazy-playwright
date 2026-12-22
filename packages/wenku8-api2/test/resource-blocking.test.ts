@@ -220,3 +220,49 @@ test('兩開關同時啟用：僅頁面載入，其餘全數不觸發下載', as
 
 	console.log('[同時啟用]', hits);
 });
+
+test('hook：逐請求動態放行與阻擋', async (t: test.TestContext) =>
+{
+	_resetHits();
+
+	await _withBlockingPage({
+		resourceBlocking: {
+			/** 靜態僅阻擋圖片；hook 負責逐請求覆寫 */
+			blockImages: true,
+			hook: (info) =>
+			{
+				/** 動態放行：覆寫靜態的圖片阻擋 */
+				if (info.resourceType === 'image')
+				{
+					return 'allow';
+				}
+
+				/** 動態阻擋：靜態未阻擋的腳本 */
+				if (info.resourceType === 'script')
+				{
+					return 'block';
+				}
+
+				/** undefined：沿用靜態預設（樣式放行） */
+				return undefined;
+			},
+		},
+	}, async (page) =>
+	{
+		await page.goto(`${origin}/`);
+
+		t.assert.partialDeepStrictEqual(hits, {
+			'/': 1,
+			'/img.svg': 1,
+			'/style.css': 1,
+			'/app.js': 0,
+		});
+		t.assert.strictEqual(
+			await page.evaluate(() => (globalThis as { __appExecuted?: boolean }).__appExecuted ?? false),
+			false,
+			'腳本應被 hook 阻擋',
+		);
+	});
+
+	console.log('[hook 動態放行/阻擋]', hits);
+});

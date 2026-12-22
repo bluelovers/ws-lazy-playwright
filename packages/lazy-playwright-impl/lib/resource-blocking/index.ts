@@ -1,5 +1,5 @@
 import type { BrowserContext, Route } from 'playwright';
-import type { IResourceBlocking, IResourceBlockingOptions } from './types';
+import type { IResourceBlocking, IResourceBlockingHook, IResourceBlockingOptions } from './types';
 
 /**
  * 資源載入控制 (Resource Blocking)
@@ -9,14 +9,18 @@ import type { IResourceBlocking, IResourceBlockingOptions } from './types';
  * - `document`（頁面）永遠放行
  * - `blockImages`：中止頁面圖片載入且不觸發下載；主動請求下載不經頁面路由，不受影響
  * - `blockNonImageResources`：其餘非圖片資源（腳本、樣式、字型、XHR …）一律中止
+ * - `hook`：逐請求動態放行（`'allow'`）或阻擋（`'block'`），`undefined` 沿用靜態預設
  *
- * 兩開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過。
+ * 靜態開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過。
  * 接線模式與 `bridge` 模組一致（`install(context)` 幂等，重複呼叫不重複註冊）。
  */
 export class ResourceBlocking implements IResourceBlocking
 {
 	readonly blockNonImageResources: boolean;
 	readonly blockImages: boolean;
+
+	/** 動態放行／阻擋鈎子；可於執行期替換（需已接線） */
+	hook?: IResourceBlockingHook;
 
 	/** 以 Promise 記錄安裝狀態，避免重複註冊路由 */
 	protected readonly _installed = new WeakMap<BrowserContext, Promise<void>>();
@@ -25,11 +29,12 @@ export class ResourceBlocking implements IResourceBlocking
 	{
 		this.blockNonImageResources = options.blockNonImageResources ?? false;
 		this.blockImages = options.blockImages ?? false;
+		this.hook = options.hook;
 	}
 
 	get enabled(): boolean
 	{
-		return this.blockNonImageResources || this.blockImages;
+		return this.blockNonImageResources || this.blockImages || this.hook != null;
 	}
 
 	install(context: BrowserContext): Promise<void>
@@ -57,7 +62,32 @@ export class ResourceBlocking implements IResourceBlocking
 
 	protected async _handleRoute(route: Route): Promise<void>
 	{
-		const resourceType = route.request().resourceType();
+		const request = route.request();
+		const resourceType = request.resourceType();
+
+		/** 動態判決鈎子：'allow' / 'block' 覆寫靜態開關，undefined 沿用靜態預設 */
+		if (this.hook)
+		{
+			const decision = await this.hook({
+				url: request.url(),
+				resourceType,
+				method: request.method(),
+				request,
+				route,
+			});
+
+			if (decision === 'allow')
+			{
+				await route.continue();
+				return;
+			}
+
+			if (decision === 'block')
+			{
+				await route.abort();
+				return;
+			}
+		}
 
 		if (resourceType === 'document')
 		{
