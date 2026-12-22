@@ -1,6 +1,4 @@
-import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
-import { createWenku8Client } from '../lib';
-import { WENKU8_STORAGE_ID } from '../lib/client';
+import { createE2EClient, ensureLogin, formatError, sleep } from './test-helper/e2e';
 
 /**
  * 手動端到端煙霧測試 (Manual E2E Smoke)
@@ -16,29 +14,12 @@ async function main()
 {
 	const results: Record<string, unknown> = {};
 
-	const client = await createWenku8Client({
-		storage: {
-			fileStorageOptions: { baseDir: __TEST_TEMP_STORAGE },
-			restore: { id: WENKU8_STORAGE_ID },
-		},
-	});
+	const client = await createE2EClient();
 
-	if (!await client.isLogin())
-	{
-		console.log('未偵測到登入態：請於開啟的瀏覽器中手動登入 wenku8，完成後將自動繼續（逾時 5 分鐘）...');
-
-		if (!await client.waitForLogin({ timeout: 300000 }))
-		{
-			throw new Error('等待手動登入逾時');
-		}
-
-		await client.saveSession();
-	}
+	await ensureLogin(client);
 
 	try
 	{
-		const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 		const top = await client.articleToplist(1, 'lastupdate');
 		results.articleToplist = {
 			page: top.page,
@@ -151,9 +132,7 @@ async function main()
 	}
 	catch (error)
 	{
-		results.__error = error instanceof Error
-			? `${error.message}\n${error.stack}`
-			: String(error);
+		results.__error = formatError(error);
 	}
 	finally
 	{

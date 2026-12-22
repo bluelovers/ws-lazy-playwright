@@ -87,3 +87,11 @@ export function uniqById<T extends { id?: string }>(list: readonly T[]): T[]
 		return true;
 	});
 }
+
+/** 依正規式擷取捕獲組並清除不安全字元；未命中回傳 `undefined` */
+export function matchTrimmed(text: string, pattern: RegExp): string | undefined
+{
+	const match = text.match(pattern);
+
+	return match ? trimUnsafe(match[1]) : undefined;
+}

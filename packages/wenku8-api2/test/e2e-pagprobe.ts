@@ -1,6 +1,4 @@
-import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
-import { createWenku8Client } from '../lib';
-import { WENKU8_STORAGE_ID } from '../lib/client';
+import { createE2EClient, ensureLogin, formatError, probePage } from './test-helper/e2e';
 
 /**
  * 定位 `search page=2` 回傳 0 列的根因
@@ -9,28 +7,14 @@ import { WENKU8_STORAGE_ID } from '../lib/client';
  */
 async function main()
 {
-	const client = await createWenku8Client({
-		storage: {
-			fileStorageOptions: { baseDir: __TEST_TEMP_STORAGE },
-			restore: { id: WENKU8_STORAGE_ID },
-		},
-	});
+	const client = await createE2EClient();
 
-	const gridCount = () => client.page.locator('#centerm #content .grid > tbody > tr > td > div')
-		.count()
-	;
-
-	const bodyHead = async () =>
-	{
-		const text = (await client.page.locator('body').textContent()) ?? '';
-
-		return text.replace(/\s+/g, ' ').slice(0, 200);
-	};
+	await ensureLogin(client);
 
 	try
 	{
 		const a = await client.search({ searchkey: '的', page: 2 });
-		console.log('A direct page2: rows=', a.data.length, 'grid=', await gridCount(), 'url=', client.page.url());
+		console.log('A direct page2: rows=', a.data.length, await probePage(client.page, 200));
 
 		const b = await client.search({ searchkey: '的' });
 		console.log('B page1: rows=', b.data.length, 'end=', b.end);
@@ -42,18 +26,14 @@ async function main()
 
 		await link.click();
 		await client.page.waitForLoadState('domcontentloaded');
-		console.log('B after click: grid=', await gridCount(), 'url=', client.page.url());
-		console.log('B body:', await bodyHead());
+		console.log('B after click:', await probePage(client.page, 200));
 
 		const c = await client.search({ searchkey: '的', page: 2 });
-		console.log('C page2 retry: rows=', c.data.length, 'grid=', await gridCount(), 'url=', client.page.url());
-		console.log('C body:', await bodyHead());
+		console.log('C page2 retry: rows=', c.data.length, await probePage(client.page, 200));
 	}
 	catch (error)
 	{
-		console.log('error:', error instanceof Error
-			? `${error.message}\n${error.stack}`
-			: String(error));
+		console.log('error:', formatError(error));
 	}
 	finally
 	{

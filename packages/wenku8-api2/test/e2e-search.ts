@@ -1,6 +1,4 @@
-import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
-import { createWenku8Client } from '../lib';
-import { WENKU8_STORAGE_ID } from '../lib/client';
+import { createE2EClient, ensureLogin, formatError, sleep } from './test-helper/e2e';
 
 /**
  * 驗證 `search` 的 `page > 1` 分支
@@ -9,17 +7,12 @@ import { WENKU8_STORAGE_ID } from '../lib/client';
  */
 async function main()
 {
-	const client = await createWenku8Client({
-		storage: {
-			fileStorageOptions: { baseDir: __TEST_TEMP_STORAGE },
-			restore: { id: WENKU8_STORAGE_ID },
-		},
-	});
+	const client = await createE2EClient();
+
+	await ensureLogin(client);
 
 	try
 	{
-		const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 		for (const searchkey of ['的', '战', '萝', '记'])
 		{
 			const first = await client.search({ searchkey });
@@ -48,9 +41,7 @@ async function main()
 	}
 	catch (error)
 	{
-		console.log('error:', error instanceof Error
-			? `${error.message}\n${error.stack}`
-			: String(error));
+		console.log('error:', formatError(error));
 	}
 	finally
 	{

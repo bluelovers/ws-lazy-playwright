@@ -1,7 +1,6 @@
 import type { Page } from 'playwright';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
 import type { IStorageID } from '@lazy-playwright/storage/lib/types';
-import urlencode from 'urlencode3';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
 import type {
 	IArticleSearchType,
@@ -21,15 +20,16 @@ import type {
 import {
 	buildWenku8ArticleListUrl,
 	buildWenku8BookInfoUrl,
+	buildWenku8LoginUrl,
 	buildWenku8ReaderUrl,
+	buildWenku8SearchUrl,
 	buildWenku8TagsUrl,
 	buildWenku8ToplistUrl,
-	matchWenku8Url,
+	matchWenku8Href,
 	WENKU8_HOME_URL,
 	WENKU8_ORIGIN,
 } from './url-pattern';
-import { removeZeroWidth } from 'zero-width';
-import { dataStringToTimestamp, trimUnsafe, uniqById } from './util';
+import { dataStringToTimestamp, matchTrimmed, trimUnsafe, uniqById } from './util';
 import type { IGotoResult } from '@lazy-playwright/util-page/lib/goto-util';
 
 /** 章節內容解析選項 */
@@ -91,9 +91,9 @@ export interface IWenku8ClientOptions
 }
 
 /**
- * 偵測到 Cloudflare 挑戰頁 (Cloudflare Challenge Error)
+ * Cloudflare 挑戰逾時未自然通過 (Cloudflare Challenge Error)
  *
- * 被動觸發時立即停止並回報，不等待、不規避、不重試。
+ * 僅於單次有限時窗內等待自然通過；逾時即停止並回報，不嘗試通過、不重試。
  */
 export class Wenku8CloudflareChallengeError extends Error
 {
@@ -105,11 +105,29 @@ export class Wenku8CloudflareChallengeError extends Error
 	}
 }
 
+/**
+ * 該路徑先前已觸發 CF，依被動原則避免再次導航 (CF Blocked Path Error)
+ *
+ * 路徑僅於實際遭遇挑戰時被動記錄，絕不主動探測哪些路徑會觸發 CF。
+ */
+export class Wenku8CloudflareBlockedPathError extends Error
+{
+	constructor(url: string)
+	{
+		super(`CF-triggering path avoided, navigation skipped: ${url}`);
+
+		this.name = 'Wenku8CloudflareBlockedPathError';
+	}
+}
+
 /** 書訊與章節列表兩請求間的緩衝毫秒 (Milliseconds)，避免觸發站台頻率限制 */
 const BOOK_INFO_CHAPTERS_DELAY = 1500;
 
 /** 登入 Cookie 有效期天數 (Days) */
 const COOKIE_EXPIRES_DAYS = 30;
+
+/** 搜尋條件預設值 (Default Search Type)：小說標題 */
+const DEFAULT_SEARCH_TYPE: IArticleSearchType = 'articlename';
 
 /**
  * Wenku8 瀏覽器客戶端 (Browser Client)
@@ -139,6 +157,9 @@ export class Wenku8Client
 	/** Session 儲存 id；與建立端 `storage.restore.id` 同源，避免存 / 還原 id 錯位 */
 	protected readonly _storageId: IStorageID;
 
+	/** 已被動記錄之 CF 觸發路徑 (CF-Triggered Pathnames)；後續導航一律避免 */
+	protected readonly _cfBlockedPaths = new Set<string>();
+
 	protected _inited: boolean = false;
 
 	constructor(automation: AbstractBrowserAutomation, options: IWenku8ClientOptions = {})
@@ -149,8 +170,14 @@ export class Wenku8Client
 
 	/** 主分頁 (Main Page)；導航後由 `automation` 統一追蹤 */
 	get page(): Page
-{
+	{
 		return this.automation.page;
+	}
+
+	/** 已被動記錄之 CF 觸發路徑；供觀察與除錯 */
+	get cfBlockedPaths(): readonly string[]
+	{
+		return [...this._cfBlockedPaths];
 	}
 
 	/**
@@ -191,9 +218,21 @@ export class Wenku8Client
 		await this.automation.close();
 	}
 
-	/** 導航至目標 URL；沿用主分頁，頁面不存在時自動建立；不保留導航結果 */
+	/**
+	 * 導航至目標 URL；沿用主分頁，頁面不存在時自動建立；不保留導航結果
+	 *
+	 * 先前已觸發 CF 的路徑直接以 {@link Wenku8CloudflareBlockedPathError} 拒絕導航，
+	 * 避免再次觸發、累積失敗。
+	 */
 	protected async _goto(url: string)
 	{
+		const { pathname } = new URL(url);
+
+		if (this._cfBlockedPaths.has(pathname))
+		{
+			throw new Wenku8CloudflareBlockedPathError(url);
+		}
+
 		await this.automation.goto(url, {
 			ensurePage: true,
 			gotoOptions: {
@@ -201,31 +240,44 @@ export class Wenku8Client
 			},
 		});
 
-		await this._assertNoCloudflareChallenge();
+		await this._awaitCloudflareChallenge();
 	}
 
 	/**
-	 * 偵測 Cloudflare 挑戰頁 (Challenge)
+	 * 等待 Cloudflare 挑戰頁 (Challenge) 自行通過
 	 *
-	 * 被動觸發時立即拋出 {@link Wenku8CloudflareChallengeError} 停止後續解析，
-	 * 不等待、不規避、不重試。
+	 * CF 是否通過由 Cloudflare 自動判定，遭遇挑戰不等於必定失敗；
+	 * 僅於單次有限時窗內等待自然通過——**絕不嘗試通過**（不點擊、不模擬、不規避），
+	 * 亦不重新導航或重試（短時間內失敗次數越多越易招致封鎖）。
+	 * 逾時未通過即拋出 {@link Wenku8CloudflareChallengeError} 停止後續解析。
 	 */
-	protected async _assertNoCloudflareChallenge(): Promise<void>
+	protected async _awaitCloudflareChallenge(timeout = 30000): Promise<void>
 	{
 		const page = this.page;
+		const maxAttempts = Math.max(1, Math.ceil(timeout / 1000));
 
-		const challenged = await page.evaluate(() =>
+		for (let attempt = 0; attempt < maxAttempts; attempt++)
 		{
-			return typeof (globalThis as { _cf_chl_opt?: unknown })._cf_chl_opt !== 'undefined'
-				|| document.querySelector('#challenge-error-text') != null;
-		})
-			.catch(() => false)
-		;
+			const challenged = await page.evaluate(() =>
+			{
+				return typeof (globalThis as { _cf_chl_opt?: unknown })._cf_chl_opt !== 'undefined'
+					|| document.querySelector('#challenge-error-text') != null;
+			})
+				.catch(() => false)
+			;
 
-		if (challenged)
-		{
-			throw new Wenku8CloudflareChallengeError(page.url());
+			if (!challenged)
+			{
+				return;
+			}
+
+			/** 被動遭遇即記錄路徑（絕不主動探測），後續導航避免再次觸發 */
+			this._cfBlockedPaths.add(new URL(page.url()).pathname);
+
+			await this._delay(1000);
 		}
+
+		throw new Wenku8CloudflareChallengeError(page.url());
 	}
 
 	/** 延遲指定毫秒 (Delay in Milliseconds) */
@@ -536,14 +588,7 @@ export class Wenku8Client
 			return true;
 		}
 
-		const url = new URL('/login.php', WENKU8_ORIGIN);
-
-		if (opts.jumpurl)
-		{
-			url.searchParams.set('jumpurl', opts.jumpurl);
-		}
-
-		await this._goto(url.toString());
+		await this._goto(buildWenku8LoginUrl(opts.jumpurl));
 
 		const page = this.page;
 		const form = page.locator('form[name="frmlogin"]');
@@ -585,23 +630,18 @@ export class Wenku8Client
 	/**
 	 * 搜尋小說 (Search)
 	 *
-	 * `searchkey` 以 GBK 編碼寫入 query——站台以 GBK 解析 `$_GET`，
-	 * UTF-8 直接輸入會產生亂碼。
+	 * `searchkey` 的 GBK 編碼與 query 組裝由 {@link buildWenku8SearchUrl} 負責。
 	 */
 	async search(opts: IWenku8SearchOptions): Promise<IWenku8SearchList>
 	{
-		const searchtype = opts.searchtype ?? 'articlename';
+		const searchtype = opts.searchtype ?? DEFAULT_SEARCH_TYPE;
 		const page = opts.page ?? 1;
 
-		const url = new URL('/modules/article/search.php', WENKU8_ORIGIN);
-
-		/**
-		 * `urlencode` 回傳的已是百分比編碼字串，須以字串組接 query；
-		 * 經 `searchParams.set` 會被二次編碼。
-		 */
-		url.search = `searchtype=${searchtype}&searchkey=${urlencode(opts.searchkey, 'gbk')}&page=${page}`;
-
-		await this._goto(url.toString());
+		await this._goto(buildWenku8SearchUrl({
+			searchtype,
+			searchkey: opts.searchkey,
+			page,
+		}));
 
 		const ret = await this._parseArticleList({ page });
 
@@ -734,8 +774,7 @@ export class Wenku8Client
 
 			if (await novelLink.count())
 			{
-				const href = await novelLink.getAttribute('href');
-				const matched = href ? matchWenku8Url(href) : null;
+				const matched = matchWenku8Href(await novelLink.getAttribute('href'));
 
 				cid = matched?.groups.cid;
 				nid = matched?.groups.novel_id;
@@ -749,8 +788,7 @@ export class Wenku8Client
 
 				if (await bookLink.count())
 				{
-					const href = await bookLink.getAttribute('href');
-					const matched = href ? matchWenku8Url(href) : null;
+					const matched = matchWenku8Href(await bookLink.getAttribute('href'));
 
 					nid = matched?.groups.novel_id;
 				}
@@ -758,38 +796,17 @@ export class Wenku8Client
 
 			let lastUpdateTimeRow: number | undefined;
 
-			const dateMatch = text.match(/(\d+\-\d+\-\d+)/);
+			const dateText = matchTrimmed(text, /(\d+\-\d+\-\d+)/);
 
-			if (dateMatch)
+			if (dateText)
 			{
-				lastUpdateTimeRow = dataStringToTimestamp(dateMatch[1]);
+				lastUpdateTimeRow = dataStringToTimestamp(dateText);
 				lastUpdateTime = Math.max(lastUpdateTime, lastUpdateTimeRow);
 			}
 
-			let authors: string | undefined;
-			let status: string | undefined;
-			let publisher: string | undefined;
-
-			const authorsMatch = text.match(/作者\:([^\n]+)\/分/);
-
-			if (authorsMatch)
-			{
-				authors = trimUnsafe(authorsMatch[1]);
-			}
-
-			const statusMatch = text.match(/\/(?:(?:状|狀)(?:态|態):|(?:字)(?:数|數):[^\/]+\/)([^\n\s]+)/);
-
-			if (statusMatch)
-			{
-				status = trimUnsafe(statusMatch[1]);
-			}
-
-			const publisherMatch = text.match(/\/分(?:类|類)\:([^\n]+)/);
-
-			if (publisherMatch)
-			{
-				publisher = trimUnsafe(publisherMatch[1]);
-			}
+			const authors = matchTrimmed(text, /作者\:([^\n]+)\/分/);
+			const status = matchTrimmed(text, /\/(?:(?:状|狀)(?:态|態):|(?:字)(?:数|數):[^\/]+\/)([^\n\s]+)/);
+			const publisher = matchTrimmed(text, /\/分(?:类|類)\:([^\n]+)/);
 
 			data.push({
 				id: nid,
@@ -844,35 +861,35 @@ export class Wenku8Client
 		{
 			const text = trimUnsafe(await elem.textContent());
 
-			const categoryMatch = text.match(/分(?:类|類)：([^\n]+)/);
+			const category = matchTrimmed(text, /分(?:类|類)：([^\n]+)/);
 
-			if (categoryMatch)
+			if (category)
 			{
-				data.publisher = trimUnsafe(categoryMatch[1]);
+				data.publisher = category;
 				continue;
 			}
 
-			const authorMatch = text.match(/作者：([^\n]+)/);
+			const author = matchTrimmed(text, /作者：([^\n]+)/);
 
-			if (authorMatch)
+			if (author)
 			{
-				data.authors = trimUnsafe(authorMatch[1]);
+				data.authors = author;
 				continue;
 			}
 
-			const statusMatch = text.match(/(?:状|狀)(?:态|態)：([^\n]+)/);
+			const status = matchTrimmed(text, /(?:状|狀)(?:态|態)：([^\n]+)/);
 
-			if (statusMatch)
+			if (status)
 			{
-				data.status = trimUnsafe(statusMatch[1]);
+				data.status = status;
 				continue;
 			}
 
-			const updateMatch = text.match(/更新：(\d+\-\d+\-\d+)/);
+			const updated = matchTrimmed(text, /更新：(\d+\-\d+\-\d+)/);
 
-			if (updateMatch)
+			if (updated)
 			{
-				data.last_update_time = dataStringToTimestamp(updateMatch[1]);
+				data.last_update_time = dataStringToTimestamp(updated);
 			}
 		}
 
@@ -925,8 +942,7 @@ export class Wenku8Client
 
 		if (await novelLink.count())
 		{
-			const href = await novelLink.getAttribute('href');
-			const matched = href ? matchWenku8Url(href) : null;
+			const matched = matchWenku8Href(await novelLink.getAttribute('href'));
 
 			data.cid = matched?.groups.cid;
 			data.last_update_chapter_name = trimUnsafe(await novelLink.textContent());
@@ -1027,8 +1043,7 @@ export class Wenku8Client
 
 			if (await link.count())
 			{
-				const href = await link.getAttribute('href');
-				const matched = href ? matchWenku8Url(href) : null;
+				const matched = matchWenku8Href(await link.getAttribute('href'));
 
 				const chapter: IWenku8BookChapter = {
 					novel_id,
@@ -1075,9 +1090,7 @@ export class Wenku8Client
 			}
 		}
 
-		const text = removeZeroWidth(await content.textContent() ?? '')
-			.replace(/^\n+|\s+$/g, '')
-		;
+		const text = trimUnsafe(await content.textContent());
 
 		const html = options.rawHtml
 			? await content.innerHTML()

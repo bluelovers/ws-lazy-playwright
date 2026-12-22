@@ -1,4 +1,5 @@
-import type { IArticleToplistSortType, IWenku8ArticleListParams, IWenku8MatchGroups } from './types';
+import urlencode from 'urlencode3';
+import type { IArticleSearchType, IArticleToplistSortType, IWenku8ArticleListParams, IWenku8MatchGroups } from './types';
 
 /** Wenku8 網站來源 (Origin) */
 export const WENKU8_ORIGIN = 'https://www.wenku8.net';
@@ -91,6 +92,12 @@ export function matchWenku8Url(url: string): IWenku8UrlMatch | null
 	return null;
 }
 
+/** 解析連結 `href`（可為相對路徑）對應的站內 URL；無 href 或無符合時回傳 `null` */
+export function matchWenku8Href(href: string | null | undefined): IWenku8UrlMatch | null
+{
+	return href ? matchWenku8Url(href) : null;
+}
+
 /** 建立小說列表頁 URL；空值參數不寫入 query */
 export function buildWenku8ArticleListUrl(params: IWenku8ArticleListParams = {}): string
 {
@@ -164,6 +171,38 @@ export function buildWenku8TagsUrl(t?: string): string
 	{
 		url.searchParams.set('t', t);
 	}
+
+	return url.toString();
+}
+
+/** 建立登入頁 URL；`jumpurl` 提供時為登入後的跳轉目標 */
+export function buildWenku8LoginUrl(jumpurl?: string): string
+{
+	const url = new URL('/login.php', WENKU8_ORIGIN);
+
+	if (jumpurl)
+	{
+		url.searchParams.set('jumpurl', jumpurl);
+	}
+
+	return url.toString();
+}
+
+/**
+ * 建立搜尋結果頁 URL
+ *
+ * `searchkey` 以 GBK 編碼寫入 query——站台以 GBK 解析 `$_GET`，UTF-8 會產生亂碼；
+ * `urlencode` 回傳的已是百分比編碼字串，須以字串組接 query（經 `searchParams.set` 會被二次編碼）。
+ */
+export function buildWenku8SearchUrl(params: {
+	searchtype: IArticleSearchType;
+	searchkey: string;
+	page: number;
+}): string
+{
+	const url = new URL('/modules/article/search.php', WENKU8_ORIGIN);
+
+	url.search = `searchtype=${params.searchtype}&searchkey=${urlencode(params.searchkey, 'gbk')}&page=${params.page}`;
 
 	return url.toString();
 }

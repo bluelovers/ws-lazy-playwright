@@ -129,7 +129,7 @@
 | `search`（GBK `searchkey`） | ✅ | 「校园」12 列；「的」60 頁 |
 | `search page>1` | ✅ | 第 2 頁 20 列、與首頁 0 重疊 |
 | `tags` | ✅ | 5 分組（15/10/10/9/5）、`t` 以 UTF-8 解碼正確 |
-| CF 偵測 | ✅ | 標記偵測 + 逾時拋 `Wenku8CloudflareChallengeError`（僅偵測等待，不模擬通過） |
+| CF 偵測 | ✅ | 標記偵測 + 逾時拋 `Wenku8CloudflareChallengeError`（單次有限時窗等待自然通過，不模擬）；觸發路徑被動記錄，後續導航以 `Wenku8CloudflareBlockedPathError` 拒絕 |
 | `bookInfo` / `bookChapters` / `getChapter` | ⛔ | `articleinfo.php` / `reader.php` 遭 CF 攔阻，30 秒內未自然通過；於「不模擬通過」約束下無法完成，selector 未經實站驗證 |
 | `loginByForm` / `bookInfoWithChapters` | ⏸ | 前者需真實憑證；後者依賴 `bookInfo` |
 
