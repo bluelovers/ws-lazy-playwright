@@ -1,6 +1,6 @@
 import { createBrowserAutomation } from 'lazy-playwright-impl/lib';
 import type { ICreateBrowserAutomationOptions } from 'lazy-playwright-impl/lib/types/types';
-import { Wenku8Client } from './client';
+import { Wenku8Client, WENKU8_STORAGE_ID } from './client';
 
 /**
  * 建立並初始化 Wenku8 客戶端
@@ -12,8 +12,47 @@ import { Wenku8Client } from './client';
  */
 export async function createWenku8Client(options?: ICreateBrowserAutomationOptions): Promise<Wenku8Client>
 {
-	const automation = await createBrowserAutomation(options);
+	const storage = _normalizeStorageOptions(options?.storage);
+	const automation = await createBrowserAutomation({
+		...options,
+		storage,
+	});
 
-	return new Wenku8Client(automation)
+	/** Session 儲存 id 與還原端同源：取自正規化後的 `storage.restore.id` */
+	const restore = storage?.restore;
+	const storageId = typeof restore === 'object' && restore !== null
+		? restore.id
+		: undefined;
+
+	return new Wenku8Client(automation, { storageId })
 		.init();
+}
+
+/**
+ * 正規化儲存設定 (Normalize Storage Options)
+ *
+ * Session 一律以 {@link WENKU8_STORAGE_ID} 隔離 wenku8 的 CF 汙染風險：
+ * `restore: true` 或未指定 id 時補為該 id，確保存與還原同源。
+ */
+function _normalizeStorageOptions(storage: ICreateBrowserAutomationOptions['storage']): ICreateBrowserAutomationOptions['storage']
+{
+	if (!storage?.restore)
+	{
+		return storage;
+	}
+
+	const { restore } = storage;
+
+	if (restore === true || (typeof restore === 'object' && restore.id == null))
+	{
+		return {
+			...storage,
+			restore: {
+				...(typeof restore === 'object' ? restore : {}),
+				id: WENKU8_STORAGE_ID,
+			},
+		};
+	}
+
+	return storage;
 }

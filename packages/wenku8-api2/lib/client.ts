@@ -1,6 +1,6 @@
 import type { Page } from 'playwright';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
-import { DEFAULT_STORAGE_ID } from '@lazy-playwright/storage/lib/types';
+import type { IStorageID } from '@lazy-playwright/storage/lib/types';
 import urlencode from 'urlencode3';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
 import type {
@@ -76,15 +76,30 @@ export interface IWenku8WaitForLoginOptions
 }
 
 /**
- * Cloudflare 挑戰未於逾時內自然通過 (Cloudflare Challenge Error)
+ * wenku8 專屬 Session 儲存 id
  *
- * 僅偵測與等待，不嘗試模擬通過——持續遭攔時以此錯誤明確失敗，避免靜默回傳空資料。
+ * wenku8 頁面帶有 CF 汙染風險（challenge / clearance Cookie），
+ * 不與共用 `default` 的其他流程互相污染。
+ */
+export const WENKU8_STORAGE_ID = 'wenku8';
+
+/** Wenku8 客戶端選項 */
+export interface IWenku8ClientOptions
+{
+	/** Session 儲存 id；預設 {@link WENKU8_STORAGE_ID}，須與建立端 `storage.restore.id` 一致 */
+	storageId?: IStorageID;
+}
+
+/**
+ * 偵測到 Cloudflare 挑戰頁 (Cloudflare Challenge Error)
+ *
+ * 被動觸發時立即停止並回報，不等待、不規避、不重試。
  */
 export class Wenku8CloudflareChallengeError extends Error
 {
-	constructor(url: string, timeout: number)
+	constructor(url: string)
 	{
-		super(`Cloudflare challenge not resolved within ${timeout}ms: ${url}`);
+		super(`Cloudflare challenge detected: ${url}`);
 
 		this.name = 'Wenku8CloudflareChallengeError';
 	}
@@ -107,7 +122,7 @@ const COOKIE_EXPIRES_DAYS = 30;
  * ```ts
  * const client = await createWenku8Client({
  *   storage: {
- *     restore: true,
+ *     restore: { id: 'default' },
  *     fileStorageOptions: { baseDir: '/absolute/path/to/storage' },
  *   },
  * });
@@ -121,11 +136,15 @@ export class Wenku8Client
 {
 	protected readonly automation: AbstractBrowserAutomation;
 
+	/** Session 儲存 id；與建立端 `storage.restore.id` 同源，避免存 / 還原 id 錯位 */
+	protected readonly _storageId: IStorageID;
+
 	protected _inited: boolean = false;
 
-	constructor(automation: AbstractBrowserAutomation)
+	constructor(automation: AbstractBrowserAutomation, options: IWenku8ClientOptions = {})
 	{
 		this.automation = automation;
+		this._storageId = options.storageId ?? WENKU8_STORAGE_ID;
 	}
 
 	/** 主分頁 (Main Page)；導航後由 `automation` 統一追蹤 */
@@ -182,40 +201,31 @@ export class Wenku8Client
 			},
 		});
 
-		await this._awaitCloudflareChallenge();
+		await this._assertNoCloudflareChallenge();
 	}
 
 	/**
-	 * 等待 Cloudflare 挑戰頁 (Challenge) 自行通過
+	 * 偵測 Cloudflare 挑戰頁 (Challenge)
 	 *
-	 * 站台部分路徑（如 `articleinfo.php` / `reader.php`）以 CF 保護，
-	 * 真實瀏覽器通常數秒內通過；以挑戰頁專屬標記偵測（相容中英文標題）。
-	 * 僅等待自然通過、不嘗試模擬；逾時拋出 {@link Wenku8CloudflareChallengeError}。
+	 * 被動觸發時立即拋出 {@link Wenku8CloudflareChallengeError} 停止後續解析，
+	 * 不等待、不規避、不重試。
 	 */
-	protected async _awaitCloudflareChallenge(timeout = 30000): Promise<void>
+	protected async _assertNoCloudflareChallenge(): Promise<void>
 	{
 		const page = this.page;
-		const maxAttempts = Math.max(1, Math.ceil(timeout / 1000));
 
-		for (let attempt = 0; attempt < maxAttempts; attempt++)
+		const challenged = await page.evaluate(() =>
 		{
-			const challenged = await page.evaluate(() =>
-			{
-				return typeof (globalThis as { _cf_chl_opt?: unknown })._cf_chl_opt !== 'undefined'
-					|| document.querySelector('#challenge-error-text') != null;
-			})
-				.catch(() => false)
-			;
+			return typeof (globalThis as { _cf_chl_opt?: unknown })._cf_chl_opt !== 'undefined'
+				|| document.querySelector('#challenge-error-text') != null;
+		})
+			.catch(() => false)
+		;
 
-			if (!challenged)
-			{
-				return;
-			}
-
-			await this._delay(1000);
+		if (challenged)
+		{
+			throw new Wenku8CloudflareChallengeError(page.url());
 		}
-
-		throw new Wenku8CloudflareChallengeError(page.url(), timeout);
 	}
 
 	/** 延遲指定毫秒 (Delay in Milliseconds) */
@@ -501,12 +511,13 @@ export class Wenku8Client
 	 *
 	 * {@link Wenku8Client.loginByForm} 成功後自動呼叫；手動登入流程
 	 * （{@link Wenku8Client.waitForLogin} 偵測完成）亦應呼叫一次。
-	 * 建立端以 `storage: { restore: true }` 於 context 建立時自動還原。
+	 * 儲存 id 取自 {@link IWenku8ClientOptions.storageId}；建立端以
+	 * `storage: { restore: true | { id } }` 於 context 建立時自動還原。
 	 */
 	async saveSession(): Promise<void>
 	{
 		await this.automation.storage.sessions.save(
-			DEFAULT_STORAGE_ID,
+			this._storageId,
 			await this.automation.context.storageState(),
 		);
 	}
