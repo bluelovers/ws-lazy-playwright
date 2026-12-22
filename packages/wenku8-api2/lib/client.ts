@@ -66,6 +66,30 @@ export interface IWenku8SearchOptions
 	page?: number;
 }
 
+/** 等待登入 (Wait For Login) 選項 */
+export interface IWenku8WaitForLoginOptions
+{
+	/** 輪詢間隔毫秒 (Milliseconds)；預設 2000 */
+	interval?: number;
+	/** 逾時毫秒 (Milliseconds)；預設 300000（5 分鐘） */
+	timeout?: number;
+}
+
+/**
+ * Cloudflare 挑戰未於逾時內自然通過 (Cloudflare Challenge Error)
+ *
+ * 僅偵測與等待，不嘗試模擬通過——持續遭攔時以此錯誤明確失敗，避免靜默回傳空資料。
+ */
+export class Wenku8CloudflareChallengeError extends Error
+{
+	constructor(url: string, timeout: number)
+	{
+		super(`Cloudflare challenge not resolved within ${timeout}ms: ${url}`);
+
+		this.name = 'Wenku8CloudflareChallengeError';
+	}
+}
+
 /** 書訊與章節列表兩請求間的緩衝毫秒 (Milliseconds)，避免觸發站台頻率限制 */
 const BOOK_INFO_CHAPTERS_DELAY = 1500;
 
@@ -81,7 +105,12 @@ const COOKIE_EXPIRES_DAYS = 30;
  * 使用範例：
  *
  * ```ts
- * const client = await createWenku8Client();
+ * const client = await createWenku8Client({
+ *   storage: {
+ *     restore: true,
+ *     fileStorageOptions: { baseDir: '/absolute/path/to/storage' },
+ *   },
+ * });
  * const list = await client.articleList({ page: 1 });
  * const info = await client.bookInfo(list.data[0].id);
  * const content = await client.getChapter(info.id, '1');
@@ -119,7 +148,10 @@ export class Wenku8Client
 
 		this._inited = true;
 
-		await this.automation.context.addCookies([
+		/** context 於首次導航前尚不存在；先行建立以掛載 Cookie（`storage.restore` 亦於此時套用） */
+		const context = this.automation.context ?? await this.automation.newContext();
+
+		await context.addCookies([
 			{
 				name: 'jieqiUserCharset',
 				value: 'gbk',
@@ -149,6 +181,41 @@ export class Wenku8Client
 				waitUntil: 'domcontentloaded',
 			},
 		});
+
+		await this._awaitCloudflareChallenge();
+	}
+
+	/**
+	 * 等待 Cloudflare 挑戰頁 (Challenge) 自行通過
+	 *
+	 * 站台部分路徑（如 `articleinfo.php` / `reader.php`）以 CF 保護，
+	 * 真實瀏覽器通常數秒內通過；以挑戰頁專屬標記偵測（相容中英文標題）。
+	 * 僅等待自然通過、不嘗試模擬；逾時拋出 {@link Wenku8CloudflareChallengeError}。
+	 */
+	protected async _awaitCloudflareChallenge(timeout = 30000): Promise<void>
+	{
+		const page = this.page;
+		const maxAttempts = Math.max(1, Math.ceil(timeout / 1000));
+
+		for (let attempt = 0; attempt < maxAttempts; attempt++)
+		{
+			const challenged = await page.evaluate(() =>
+			{
+				return typeof (globalThis as { _cf_chl_opt?: unknown })._cf_chl_opt !== 'undefined'
+					|| document.querySelector('#challenge-error-text') != null;
+			})
+				.catch(() => false)
+			;
+
+			if (!challenged)
+			{
+				return;
+			}
+
+			await this._delay(1000);
+		}
+
+		throw new Wenku8CloudflareChallengeError(page.url(), timeout);
 	}
 
 	/** 延遲指定毫秒 (Delay in Milliseconds) */
@@ -179,15 +246,6 @@ export class Wenku8Client
 			.isVisible()
 			.catch(() => false)
 		;
-	}
-
-	/** 將目前 Session（Cookie 與 localStorage）持久化，供後續啟動還原 */
-	protected async _saveSession(): Promise<void>
-	{
-		await this.automation.storage.sessions.save(
-			DEFAULT_STORAGE_ID,
-			await this.automation.context.storageState(),
-		);
 	}
 
 	/**
@@ -410,6 +468,50 @@ export class Wenku8Client
 	}
 
 	/**
+	 * 等待使用者於瀏覽器完成手動登入 (Wait For Login)
+	 *
+	 * 站台已關閉訪客瀏覽（未登入一律轉址 `login.php`），無憑證的自動化場景
+	 * 以此輪詢 {@link Wenku8Client.isLogin}，待使用者手動登入後繼續後續流程。
+	 *
+	 * @returns 是否於逾時前進入登入狀態
+	 */
+	async waitForLogin(options: IWenku8WaitForLoginOptions = {}): Promise<boolean>
+	{
+		const { interval = 2000, timeout = 300000 } = options;
+		const maxAttempts = Math.max(1, Math.ceil(timeout / interval));
+
+		for (let attempt = 0; attempt < maxAttempts; attempt++)
+		{
+			if (await this.isLogin())
+			{
+				return true;
+			}
+
+			if (attempt + 1 < maxAttempts)
+			{
+				await this._delay(interval);
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * 將目前 Session（Cookie 與 localStorage）持久化 (Save Session)
+	 *
+	 * {@link Wenku8Client.loginByForm} 成功後自動呼叫；手動登入流程
+	 * （{@link Wenku8Client.waitForLogin} 偵測完成）亦應呼叫一次。
+	 * 建立端以 `storage: { restore: true }` 於 context 建立時自動還原。
+	 */
+	async saveSession(): Promise<void>
+	{
+		await this.automation.storage.sessions.save(
+			DEFAULT_STORAGE_ID,
+			await this.automation.context.storageState(),
+		);
+	}
+
+	/**
 	 * 以站內登入表單登入 (Login by Form)
 	 *
 	 * 已登入且未指定 `force` 時略過並回傳 `true`；成功後持久化 Session 供後續啟動還原。
@@ -464,7 +566,7 @@ export class Wenku8Client
 			throw new Error('Login failed');
 		}
 
-		await this._saveSession();
+		await this.saveSession();
 
 		return true;
 	}

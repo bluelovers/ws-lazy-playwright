@@ -116,3 +116,21 @@
 2. **缺漏已補齊**：`articleToplist`（含 `sort`）、`bookInfoWithChapters`、登入（`loginByForm` / `isLogin`）、`search`、多頁聚合與 `tags()`；仍缺者為自動模式、URL pattern 註冊、`gotoHomeMaybe`、`cookiesRemoveTrack` 與 HTTP 快取。
 3. **時間欄位**：`last_update_time` 單位三版一致為秒（新實作以 `ITimestampUnix` 語意化型別標註、時區固定 `Asia/Taipei`）；其餘重點差異為 `getChapter` 無 `cid`（沿 Playwright 版）、`bookInfo` 不再於缺 `cid` 時拋錯（行為放寬）。
 4. 其餘差異屬解析容錯與型別嚴格度調整，方向為放寬與正規化，不影響欄位名稱相容。
+
+## 6. 端到端驗證狀態（實站）
+
+以有頭 Chrome 對 `www.wenku8.net` 實測（`test/e2e-*.ts` 手動腳本，非 CI 測試）。站台已關閉訪客瀏覽（未登入一律轉址 `login.php`），驗證需登入態。
+
+| 項目 | 狀態 | 證據 |
+| :--- | :--- | :--- |
+| `isLogin` / `waitForLogin` / `saveSession` / `storage restore` | ✅ | 手動登入後持久化，後續執行自動還原（免重複登入） |
+| `articleToplist` | ✅ | `end=221`、20 列、`sort` 正確 |
+| `articleListAll(1, 2)` | ✅ | 40 列、40 個不重複 `id` |
+| `search`（GBK `searchkey`） | ✅ | 「校园」12 列；「的」60 頁 |
+| `search page>1` | ✅ | 第 2 頁 20 列、與首頁 0 重疊 |
+| `tags` | ✅ | 5 分組（15/10/10/9/5）、`t` 以 UTF-8 解碼正確 |
+| CF 偵測 | ✅ | 標記偵測 + 逾時拋 `Wenku8CloudflareChallengeError`（僅偵測等待，不模擬通過） |
+| `bookInfo` / `bookChapters` / `getChapter` | ⛔ | `articleinfo.php` / `reader.php` 遭 CF 攔阻，30 秒內未自然通過；於「不模擬通過」約束下無法完成，selector 未經實站驗證 |
+| `loginByForm` / `bookInfoWithChapters` | ⏸ | 前者需真實憑證；後者依賴 `bookInfo` |
+
+已知行為：站台對短時間重複搜尋有頻率節流（連續第二次查詢回空結果），連續搜尋需間隔數秒。

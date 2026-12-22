@@ -61,7 +61,7 @@ export function dataStringToTimestamp(input: string): ITimestampUnix
 	const month = match[2].padStart(2, '0');
 	const day = match[3].padStart(2, '0');
 
-	return tzDayjsSafeParse(`${year}-${month}-${day}`, 'Asia/Taipei')
+	return tzDayjsSafeParse(`${year}-${month}-${day}`)
 		.unix();
 }
 
