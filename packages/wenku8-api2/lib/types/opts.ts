@@ -1,4 +1,5 @@
 import type { IStorageID } from '@lazy-playwright/storage/lib/types';
+import type { IResourceBlockingOptions } from 'lazy-playwright-impl/lib/resource-blocking/types';
 import type { IArticleSearchType } from './wenku8-data-types';
 
 
@@ -51,18 +52,9 @@ export interface IWenku8ClientOptions
 	/** Session 儲存 id；預設 {@link WENKU8_STORAGE_ID}，須與建立端 `storage.restore.id` 一致 */
 	storageId?: IStorageID;
 	/**
-	 * 停用載入除圖片與頁面以外的任何資源 (Block Non-Image Resources)
+	 * 資源載入控制 (Resource Blocking)；機制為 `lazy-playwright-impl` 公用模組
 	 *
-	 * 於 context 級攔截：僅放行 `document`（頁面）與 `image`（圖片），
-	 * 其餘（腳本、樣式、字型、XHR …）一律中止。
-	 * 注意：停用腳本可能使 CF 挑戰無法自然通過。
+	 * 可停用載入除圖片與頁面以外的資源、或停用圖片（中止且不觸發下載），兩者可同時啟用。
 	 */
-	blockNonImageResources?: boolean;
-	/**
-	 * 停用載入圖片 (Block Images)
-	 *
-	 * 於頁面層中止圖片載入且不觸發下載；主動請求下載（不經頁面路由）不受影響；
-	 * 與 {@link IWenku8ClientOptions.blockNonImageResources} 可同時啟用。
-	 */
-	blockImages?: boolean;
+	resourceBlocking?: IResourceBlockingOptions;
 }

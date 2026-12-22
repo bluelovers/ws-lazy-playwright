@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
 import type { IStorageID } from '@lazy-playwright/storage/lib/types';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
+import { ResourceBlocking } from 'lazy-playwright-impl/lib/resource-blocking';
 import type {
 	IArticleToplistSortType,
 	IWenku8ArticleListParams,
@@ -67,11 +68,8 @@ export class Wenku8Client
 	/** Session 儲存 id；與建立端 `storage.restore.id` 同源，避免存 / 還原 id 錯位 */
 	protected readonly _storageId: IStorageID;
 
-	/** 停用載入除圖片與頁面以外資源 (Block Non-Image Resources) */
-	protected readonly _blockNonImageResources: boolean;
-
-	/** 停用載入圖片 (Block Images) */
-	protected readonly _blockImages: boolean;
+	/** 資源載入控制 (Resource Blocking)；機制為 `lazy-playwright-impl` 公用模組 */
+	protected readonly _resourceBlocking: ResourceBlocking;
 
 	/** 已被動記錄之 CF 觸發路徑 (CF-Triggered Pathnames)；後續導航一律避免 */
 	protected readonly _cfBlockedPaths = new Set<string>();
@@ -82,8 +80,7 @@ export class Wenku8Client
 	{
 		this.automation = automation;
 		this._storageId = options.storageId ?? WENKU8_STORAGE_ID;
-		this._blockNonImageResources = options.blockNonImageResources ?? false;
-		this._blockImages = options.blockImages ?? false;
+		this._resourceBlocking = new ResourceBlocking(options.resourceBlocking);
 	}
 
 	/** 主分頁 (Main Page)；導航後由 `automation` 統一追蹤 */
@@ -127,62 +124,9 @@ export class Wenku8Client
 			},
 		]);
 
-		await this._setupResourceBlocking();
+		await this._resourceBlocking.install(context);
 
 		return this;
-	}
-
-	/**
-	 * 掛載資源載入控制 (Resource Blocking Route)
-	 *
-	 * 於 context 級攔截全部請求：
-	 *
-	 * - `document`（頁面）永遠放行
-	 * - `blockNonImageResources`：其餘非圖片資源（腳本、樣式、字型、XHR …）一律中止
-	 * - `blockImages`：中止頁面圖片載入且不觸發下載；主動請求下載不經頁面路由，不受影響
-	 *
-	 * 兩開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過。
-	 */
-	protected async _setupResourceBlocking(): Promise<void>
-	{
-		if (!this._blockNonImageResources && !this._blockImages)
-		{
-			return;
-		}
-
-		await this.automation.context.route('**/*', async (route) =>
-		{
-			const resourceType = route.request().resourceType();
-
-			if (resourceType === 'document')
-			{
-				await route.continue();
-				return;
-			}
-
-			if (resourceType === 'image')
-			{
-				if (this._blockImages)
-				{
-					/** 阻擋頁面圖片載入且不觸發下載；主動請求下載不經頁面路由，不受影響 */
-					await route.abort();
-				}
-				else
-				{
-					await route.continue();
-				}
-
-				return;
-			}
-
-			if (this._blockNonImageResources)
-			{
-				await route.abort();
-				return;
-			}
-
-			await route.continue();
-		});
 	}
 
 	/** 關閉底層瀏覽器自動化資源 */

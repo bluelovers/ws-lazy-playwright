@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from 'playwright';
 import type { AbstractBrowserAutomation } from 'lazy-playwright-impl/lib/core/browser-automation';
+import type { IResourceBlockingOptions } from 'lazy-playwright-impl/lib/resource-blocking/types';
 import { __TEST_TEMP_STORAGE } from 'lazy-playwright-impl/test/__root';
 import { createWenku8Client, ICreateWenku8ClientOptions } from '../lib';
 import type { Wenku8Client } from '../lib/client';
@@ -140,7 +141,7 @@ test('blockNonImageResources：僅放行頁面與圖片，其餘資源不觸發�
 {
 	_resetHits();
 
-	await _withBlockingPage({ blockNonImageResources: true }, async (page) =>
+	await _withBlockingPage({ resourceBlocking: { blockNonImageResources: true } }, async (page) =>
 	{
 		await page.goto(`${origin}/`);
 
@@ -166,7 +167,7 @@ test('blockImages：中止圖片且不觸發下載，主動請求下載仍發生
 {
 	_resetHits();
 
-	await _withBlockingPage({ blockImages: true }, async (page) =>
+	await _withBlockingPage({ resourceBlocking: { blockImages: true } }, async (page) =>
 	{
 		await page.goto(`${origin}/`);
 
@@ -199,8 +200,10 @@ test('兩開關同時啟用：僅頁面載入，其餘全數不觸發下載', as
 	_resetHits();
 
 	await _withBlockingPage({
-		blockNonImageResources: true,
-		blockImages: true,
+		resourceBlocking: {
+			blockNonImageResources: true,
+			blockImages: true,
+		},
 	}, async (page) =>
 	{
 		await page.goto(`${origin}/`);

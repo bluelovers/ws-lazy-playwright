@@ -7,7 +7,7 @@ import type { IWenku8ClientOptions } from './types/opts';
 /** 工廠選項：自動化啟動選項 + 資源載入控制 (Resource Blocking)；`storageId` 由 `storage.restore.id` 同源導出 */
 export type ICreateWenku8ClientOptions = ICreateBrowserAutomationOptions & Pick<
 	IWenku8ClientOptions,
-	'blockNonImageResources' | 'blockImages'
+	'resourceBlocking'
 >;
 
 /**
@@ -20,7 +20,7 @@ export type ICreateWenku8ClientOptions = ICreateBrowserAutomationOptions & Pick<
  */
 export async function createWenku8Client(options?: ICreateWenku8ClientOptions): Promise<Wenku8Client>
 {
-	const { blockNonImageResources, blockImages, ...automationOptions } = options ?? {};
+	const { resourceBlocking, ...automationOptions } = options ?? {};
 
 	const storage = _normalizeWenku8StorageOptions(automationOptions.storage);
 	const automation = await createBrowserAutomation({
@@ -34,7 +34,7 @@ export async function createWenku8Client(options?: ICreateWenku8ClientOptions): 
 		? restore.id
 		: undefined;
 
-	return new Wenku8Client(automation, { storageId, blockNonImageResources, blockImages })
+	return new Wenku8Client(automation, { storageId, resourceBlocking })
 		.init();
 }
 
