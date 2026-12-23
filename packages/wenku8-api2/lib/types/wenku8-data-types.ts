@@ -67,12 +67,12 @@ export interface IWenku8SearchList extends IWenku8RecentUpdate
 	searchkey: string;
 }
 
-/** 單一章節 (Chapter) */
+/** 單一章節 (Chapter)；`cid` / `chapter_id` 於 href 無法匹配時為 `undefined`（不使用空字串） */
 export interface IWenku8BookChapter
 {
 	novel_id: string;
-	cid: string;
-	chapter_id: string;
+	cid?: string;
+	chapter_id?: string;
 	chapter_name: string;
 	chapter_order: number;
 }

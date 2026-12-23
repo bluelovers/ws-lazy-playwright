@@ -116,10 +116,27 @@ export function matchWenku8Url(url: string): IWenku8UrlMatch | null
 	return null;
 }
 
-/** 解析連結 `href`（可為相對路徑）對應的站內 URL；無 href 或無符合時回傳 `null` */
-export function matchWenku8Href(href: string | null | undefined): IWenku8UrlMatch | null
+/**
+ * 解析連結 `href` 對應的站內 URL
+ *
+ * `href` 可為相對路徑（如靜態章節頁的 `185221.htm`），提供 `base` 時先正規化為絕對網址再匹配；
+ * 無 href、正規化失敗或無符合時回傳 `null`。
+ */
+export function matchWenku8Href(href: string | null | undefined, base?: string): IWenku8UrlMatch | null
 {
-	return href ? matchWenku8Url(href) : null;
+	if (!href)
+	{
+		return null;
+	}
+
+	try
+	{
+		return matchWenku8Url(base ? new URL(href, base).href : href);
+	}
+	catch
+	{
+		return null;
+	}
 }
 
 /**

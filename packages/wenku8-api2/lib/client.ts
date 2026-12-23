@@ -898,7 +898,7 @@ export class Wenku8Client
 
 			if (await novelLink.count())
 			{
-				const matched = matchWenku8Href(await novelLink.getAttribute('href'));
+				const matched = matchWenku8Href(await novelLink.getAttribute('href'), page.url());
 
 				cid = matched?.groups.cid;
 				nid = matched?.groups.novel_id;
@@ -912,7 +912,7 @@ export class Wenku8Client
 
 				if (await bookLink.count())
 				{
-					const matched = matchWenku8Href(await bookLink.getAttribute('href'));
+					const matched = matchWenku8Href(await bookLink.getAttribute('href'), page.url());
 
 					nid = matched?.groups.novel_id;
 				}
@@ -1066,7 +1066,7 @@ export class Wenku8Client
 
 		if (await novelLink.count())
 		{
-			const matched = matchWenku8Href(await novelLink.getAttribute('href'));
+			const matched = matchWenku8Href(await novelLink.getAttribute('href'), page.url());
 
 			data.cid = matched?.groups.cid;
 			data.last_update_chapter_name = trimUnsafe(await novelLink.textContent());
@@ -1167,12 +1167,12 @@ export class Wenku8Client
 
 			if (await link.count())
 			{
-				const matched = matchWenku8Href(await link.getAttribute('href'));
+				const matched = matchWenku8Href(await link.getAttribute('href'), page.url());
 
 				const chapter: IWenku8BookChapter = {
 					novel_id,
-					cid: cid ?? '',
-					chapter_id: matched?.groups.chapter_id ?? '',
+					cid,
+					chapter_id: matched?.groups.chapter_id,
 					chapter_name: trimUnsafe(await link.textContent()),
 					chapter_order: chapterOrder,
 				};

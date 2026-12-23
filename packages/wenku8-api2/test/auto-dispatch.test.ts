@@ -49,6 +49,12 @@ test('autoDispatch：依網址自動判斷並調用對應 API（實站）', asyn
 		t.assert.partialDeepStrictEqual(bookData, { id: '4578' });
 		t.assert.ok(bookData.name, '應解析出書名');
 
+		/** 時間戳為變動性資料，於產生快照前標準化為佔位符 */
+		t.assert.snapshot({
+			...bookData,
+			last_update_time: '<timestamp>',
+		});
+
 		await sleep(300);
 
 		/** `/novel/{cid}/{nid}/index.htm` → bookChapters */
@@ -60,7 +66,10 @@ test('autoDispatch：依網址自動判斷並調用對應 API（實站）', asyn
 
 		t.assert.partialDeepStrictEqual(indexData, { id: '4578', cid: '4' });
 		t.assert.ok(indexData.chapters.length > 0, '應解析出卷與章節');
+		t.assert.ok(indexData.chapters[0]?.chapters[0]?.chapter_id, '章節應解析出 chapter_id（相對路徑 href 正規化）');
 		t.assert.ok(indexData.name, '應解析出書名');
+
+		t.assert.snapshot(indexData);
 
 		await sleep(300);
 
@@ -76,6 +85,8 @@ test('autoDispatch：依網址自動判斷並調用對應 API（實站）', asyn
 			chapter_id: '185221',
 		});
 		t.assert.ok(chapterData.text.length > 0, '應解析出內文');
+
+		t.assert.snapshot(chapterData);
 	}
 	finally
 	{
