@@ -8,9 +8,12 @@ export const WENKU8_ORIGIN = 'https://www.wenku8.net';
 export enum EnumWenku8PatternAction
 {
 	articleList = 'articleList',
+	articleToplist = 'articleToplist',
 	bookInfo = 'bookInfo',
 	bookChapters = 'bookChapters',
 	getChapter = 'getChapter',
+	search = 'search',
+	tags = 'tags',
 }
 
 /** 單一 URL pattern 定義 */
@@ -44,6 +47,13 @@ export const WENKU8_URL_PATTERNS: readonly IWenku8UrlPattern[] = [
 		],
 	},
 	{
+		action: EnumWenku8PatternAction.articleToplist,
+		description: '排行榜頁面',
+		patterns: [
+			/\/modules\/article\/toplist\.php/,
+		],
+	},
+	{
 		action: EnumWenku8PatternAction.bookInfo,
 		description: '小說資訊頁面',
 		patterns: [
@@ -65,6 +75,20 @@ export const WENKU8_URL_PATTERNS: readonly IWenku8UrlPattern[] = [
 		patterns: [
 			/\/modules\/article\/reader\.php\?aid=(?<novel_id>\d+)$/,
 			/\/novel\/(?<cid>\d+)\/(?<novel_id>\d+)(?:\/(?:index\.htm)?)?$/,
+		],
+	},
+	{
+		action: EnumWenku8PatternAction.search,
+		description: '搜尋結果頁面',
+		patterns: [
+			/\/modules\/article\/search\.php/,
+		],
+	},
+	{
+		action: EnumWenku8PatternAction.tags,
+		description: 'Tags 雲集頁面',
+		patterns: [
+			/\/modules\/article\/tags\.php/,
 		],
 	},
 ] satisfies readonly IWenku8UrlPattern[];
@@ -96,6 +120,33 @@ export function matchWenku8Url(url: string): IWenku8UrlMatch | null
 export function matchWenku8Href(href: string | null | undefined): IWenku8UrlMatch | null
 {
 	return href ? matchWenku8Url(href) : null;
+}
+
+/**
+ * 將輸入正規化為可解析的絕對網址 (Resolve Wenku8 URL)
+ *
+ * 支援完整網址（`https://www.wenku8.net/book/4578.htm`）、去協定網址
+ * （`www.wenku8.net/book/4578.htm`）與站內路徑（`book/4578.htm` / `/book/4578.htm`）。
+ */
+export function resolveWenku8Url(url: string): string
+{
+	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url))
+	{
+		return url;
+	}
+
+	if (url.startsWith('//'))
+	{
+		return `https:${url}`;
+	}
+
+	/** 首段具點即視為主機位址（如 `www.wenku8.net/...`），否則以站內 origin 解析相對路徑 */
+	if (/^(?:[\w-]+\.)+[\w-]+\//.test(url))
+	{
+		return `https://${url}`;
+	}
+
+	return new URL(url, WENKU8_ORIGIN).toString();
 }
 
 /**
@@ -225,6 +276,14 @@ export function buildWenku8SearchUrl(params: {
 	url.search = `searchtype=${params.searchtype}&searchkey=${urlencode(params.searchkey, 'gbk')}&page=${params.page}`;
 
 	return url.toString();
+}
+
+/** 由搜尋 URL 取出 GBK 解碼後的 `searchkey`（站台 query 以 GBK 編碼）；無該參數回傳空字串 */
+export function extractWenku8SearchKey(url: string): string
+{
+	const match = url.match(/[?&]searchkey=([^&]*)/);
+
+	return match ? urlencode.decode(match[1], 'gbk') : '';
 }
 
 /** 建立靜態書頁 (Book Page) URL */

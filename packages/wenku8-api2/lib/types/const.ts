@@ -18,3 +18,23 @@ export const COOKIE_EXPIRES_DAYS = 30;
 /** 搜尋條件預設值 (Default Search Type)：小說標題 */
 export const DEFAULT_SEARCH_TYPE: IArticleSearchType = 'articlename';
 
+/** 排行榜排序值 (Toplist Sort Values)；型別 `IArticleToplistSortType` 由本陣列導出（單一事實來源） */
+export const TOPLIST_SORT_VALUES = [
+	'lastupdate',
+	'postdate',
+	'anime',
+	'allvisit',
+	'allvote',
+	'monthvisit',
+	'monthvote',
+	'weekvisit',
+	'weekvote',
+	'dayvisit',
+	'dayvote',
+	'goodnum',
+	'size',
+] as const;
+
+/** 排行榜排序預設值 (Default Toplist Sort)：最近更新 */
+export const DEFAULT_TOPLIST_SORT = TOPLIST_SORT_VALUES[0];
+

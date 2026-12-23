@@ -1,21 +1,9 @@
 import { ITimestampUnix } from './types-seg';
+import type { EnumWenku8PatternAction } from '../url-pattern';
+import type { TOPLIST_SORT_VALUES } from './const';
 
-/** 排行榜排序方式 (Toplist Sort Type)；值對應 `toplist.php?sort=`，取自站台導覽列實際提供之選項 */
-export type IArticleToplistSortType =
-	| 'lastupdate'
-	| 'postdate'
-	| 'anime'
-	| 'allvisit'
-	| 'allvote'
-	| 'monthvisit'
-	| 'monthvote'
-	| 'weekvisit'
-	| 'weekvote'
-	| 'dayvisit'
-	| 'dayvote'
-	| 'goodnum'
-	| 'size'
-	;
+/** 排行榜排序方式 (Toplist Sort Type)；值對應 `toplist.php?sort=`，由 {@link TOPLIST_SORT_VALUES} 導出 */
+export type IArticleToplistSortType = typeof TOPLIST_SORT_VALUES[number];
 
 /** 搜尋條件 (Search Type)：小說標題或作者名稱 */
 export type IArticleSearchType = 'articlename' | 'author';
@@ -144,3 +132,13 @@ export interface IWenku8TagGroup
 	name: string;
 	tags: IWenku8Tag[];
 }
+
+/** 自動判斷調用結果 (Auto Dispatch Result)：動作判別與對應 API 的回傳資料 */
+export type IWenku8AutoDispatchResult =
+	| { action: EnumWenku8PatternAction.articleList; data: IWenku8RecentUpdate }
+	| { action: EnumWenku8PatternAction.articleToplist; data: IWenku8RecentUpdateWithSortType }
+	| { action: EnumWenku8PatternAction.bookInfo; data: IWenku8RecentUpdateRowBook }
+	| { action: EnumWenku8PatternAction.bookChapters; data: IWenku8BookChapters }
+	| { action: EnumWenku8PatternAction.getChapter; data: IWenku8ChapterContent }
+	| { action: EnumWenku8PatternAction.search; data: IWenku8SearchList }
+	| { action: EnumWenku8PatternAction.tags; data: IWenku8TagGroup[] };

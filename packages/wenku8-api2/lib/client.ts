@@ -16,6 +16,7 @@ import type {
 	IWenku8RecentUpdateWithSortType,
 	IWenku8SearchList,
 	IWenku8TagGroup,
+	IWenku8AutoDispatchResult,
 } from './types/wenku8-data-types';
 import {
 	buildWenku8ArticleListUrl,
@@ -28,17 +29,34 @@ import {
 	buildWenku8SearchUrl,
 	buildWenku8TagsUrl,
 	buildWenku8ToplistUrl,
+	EnumWenku8PatternAction,
 	isWenku8LoginFreeUrl,
 	matchWenku8Href,
+	matchWenku8Url,
+	resolveWenku8Url,
+	extractWenku8SearchKey,
 	WENKU8_HOME_URL,
 	WENKU8_ORIGIN,
 } from './url-pattern';
 import { dataStringToTimestamp, matchTrimmed, trimUnsafe, uniqById } from './util/util';
 import type { IGotoResult } from '@lazy-playwright/util-page/lib/goto-util';
 import { RE_TAG_CATEGORY, RE_LIST_ROW_AUTHORS, RE_LIST_ROW_STATUS, RE_LIST_ROW_PUBLISHER, RE_BOOK_INFO_CATEGORY, RE_BOOK_INFO_AUTHORS, RE_BOOK_INFO_STATUS, RE_BOOK_INFO_UPDATED, RE_BOOK_INFO_COPYRIGHT, RE_BOOK_INFO_TAGS, RE_CHAPTER_INFO_PREFIX } from './types/re';
-import { BOOK_INFO_CHAPTERS_DELAY, COOKIE_EXPIRES_DAYS, DEFAULT_SEARCH_TYPE, WENKU8_STORAGE_ID } from './types/const';
+import { BOOK_INFO_CHAPTERS_DELAY, COOKIE_EXPIRES_DAYS, DEFAULT_SEARCH_TYPE, DEFAULT_TOPLIST_SORT, TOPLIST_SORT_VALUES, WENKU8_STORAGE_ID } from './types/const';
 import { Wenku8CloudflareBlockedPathError, Wenku8CloudflareChallengeError } from './util/error';
 import { IWenku8ClientOptions, IWenku8ArticleListAllOptions, IWenku8GetChapterOptions, IWenku8WaitForLoginOptions, IWenku8LoginByFormOptions, IWenku8SearchOptions } from './types/opts';
+
+/**
+ * 要求具名捕獲組存在；pattern 與群組不一致時為定義錯誤
+ */
+function _requireGroup(value: string | undefined, name: string, url: string): string
+{
+	if (value == null)
+	{
+		throw new TypeError(`Missing capture group "${name}" for ${url}`);
+	}
+
+	return value;
+}
 
 /**
  * Wenku8 瀏覽器客戶端 (Browser Client)
@@ -382,7 +400,7 @@ export class Wenku8Client
 	/** 讀取排行榜 (Toplist)；排序值見 {@link IArticleToplistSortType} */
 	async articleToplist(
 		page: number = 1,
-		sort: IArticleToplistSortType = 'lastupdate',
+		sort: IArticleToplistSortType = DEFAULT_TOPLIST_SORT,
 	): Promise<IWenku8RecentUpdateWithSortType>
 	{
 		await this._goto(buildWenku8ToplistUrl({ page, sort }));
@@ -427,7 +445,7 @@ export class Wenku8Client
 		from: number,
 		to: number = Infinity,
 		options?: IWenku8ArticleListAllOptions,
-		sort: IArticleToplistSortType = 'lastupdate',
+		sort: IArticleToplistSortType = DEFAULT_TOPLIST_SORT,
 	): Promise<IWenku8RecentUpdateWithSortType & { from: number; to: number }>
 	{
 		return this._handleArticleListAll(
@@ -606,6 +624,12 @@ export class Wenku8Client
 	{
 		await this._goto(buildWenku8TagsUrl());
 
+		return this._parseTags();
+	}
+
+	/** 解析 Tags 雲集的分組與 Tag 清單 */
+	protected async _parseTags(): Promise<IWenku8TagGroup[]>
+	{
 		const page = this.page;
 		const list = page.locator('ul:has(a[href*="?t="])')
 			.first()
@@ -659,6 +683,124 @@ export class Wenku8Client
 		}
 
 		return groups;
+	}
+
+	/**
+	 * 依網址自動判斷並調用對應 API (Auto Dispatch by URL)
+	 *
+	 * 支援完整網址、去協定網址（`www.wenku8.net/book/4578.htm`）與站內路徑
+	 * （`book/4578.htm` / `/book/4578.htm`）；經 {@link matchWenku8Url} 判斷所屬動作，
+	 * 導航至該網址後套用對應 API 的同一解析邏輯（免二次導航）。
+	 *
+	 * @returns 動作判別與對應 API 的回傳資料
+	 * @throws 無符合的 URL 模式或缺少具名捕獲組時拋出 `TypeError`
+	 */
+	async autoDispatch(url: string): Promise<IWenku8AutoDispatchResult>
+	{
+		const resolved = resolveWenku8Url(url);
+		const matched = matchWenku8Url(resolved);
+
+		if (!matched)
+		{
+			throw new TypeError(`Unrecognized wenku8 url: ${url}`);
+		}
+
+		const { action, groups } = matched;
+
+		await this._goto(resolved);
+
+		switch (action)
+		{
+			case EnumWenku8PatternAction.articleList:
+			{
+				const query = new URL(resolved).searchParams;
+				const page = Number(query.get('page'));
+				const fullflag = Number(query.get('fullflag'));
+
+				const params: IWenku8ArticleListParams = {
+					page: Number.isFinite(page) ? page : undefined,
+					fullflag: fullflag === 0 || fullflag === 1 ? fullflag : undefined,
+					class: query.get('class') ?? undefined,
+					initial: query.get('initial') ?? undefined,
+				};
+
+				return {
+					action,
+					data: await this._parseArticleList(params),
+				};
+			}
+
+			case EnumWenku8PatternAction.articleToplist:
+			{
+				const query = new URL(resolved).searchParams;
+				const page = Number(query.get('page'));
+				const sort = query.get('sort');
+
+				const ret = await this._parseArticleList({ page: Number.isFinite(page) ? page : undefined });
+
+				return {
+					action,
+					data: {
+						...ret,
+						sort: sort != null && (TOPLIST_SORT_VALUES as readonly string[]).includes(sort)
+							? sort as IArticleToplistSortType
+							: DEFAULT_TOPLIST_SORT,
+					},
+				};
+			}
+
+			case EnumWenku8PatternAction.bookInfo:
+				return {
+					action,
+					data: await this._parseBookInfo(_requireGroup(groups.novel_id, 'novel_id', resolved)),
+				};
+
+			case EnumWenku8PatternAction.bookChapters:
+				return {
+					action,
+					data: await this._parseBookChapters(
+						_requireGroup(groups.novel_id, 'novel_id', resolved),
+						groups.cid,
+					),
+				};
+
+			case EnumWenku8PatternAction.getChapter:
+				return {
+					action,
+					data: await this._parseChapter(
+						_requireGroup(groups.novel_id, 'novel_id', resolved),
+						_requireGroup(groups.chapter_id, 'chapter_id', resolved),
+						{},
+					),
+				};
+
+			case EnumWenku8PatternAction.search:
+			{
+				const query = new URL(resolved).searchParams;
+				const page = Number(query.get('page'));
+				const searchtype = query.get('searchtype') === 'author' ? 'author' : DEFAULT_SEARCH_TYPE;
+
+				const ret = await this._parseArticleList({ page: Number.isFinite(page) ? page : undefined });
+
+				return {
+					action,
+					data: {
+						...ret,
+						searchtype,
+						searchkey: extractWenku8SearchKey(resolved),
+					},
+				};
+			}
+
+			case EnumWenku8PatternAction.tags:
+				return {
+					action,
+					data: await this._parseTags(),
+				};
+
+			default:
+				throw new TypeError(`Unsupported wenku8 action: ${String(action)}`);
+		}
 	}
 
 	/**
@@ -1053,12 +1195,12 @@ export class Wenku8Client
 		const page = this.page;
 		const content = page.locator('#content');
 
-		const commentBlock = content.locator('#contentdp');
-
-		if (await commentBlock.count())
+		/** 靜態章節頁可能出現重複 id 的 `#contentdp`，以頁面級查詢全部移除（避開嚴格模式多元素限制） */
+		await page.evaluate(() =>
 		{
-			await commentBlock.evaluate(el => el.remove());
-		}
+			document.querySelectorAll('#contentdp')
+				.forEach((node) => node.remove());
+		});
 
 		const imgs: string[] = [];
 
