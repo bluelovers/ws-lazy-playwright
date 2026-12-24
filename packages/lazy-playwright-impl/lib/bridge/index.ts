@@ -38,6 +38,8 @@ import { IBrowserCtx, IBrowserCtxInput } from '@lazy-playwright/shared-types';
  * 另提供可選的 console 訊息通道（`useConsole`）：
  * 由頁面 `console.log` 發送帶前綴的命令，Node 端聽取 console 訊息後執行，
  * 再以 `CustomEvent` 將回應派發回頁面。
+ *
+ * 其他路由模組（`resource-blocking` / `resource-caching`）可掛載 `./protect` 的保護鈎子，避免誤封鎖或緩存橋接請求。
  */
 export class PageBridge implements IBrowserBridge
 {

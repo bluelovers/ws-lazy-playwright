@@ -263,6 +263,8 @@ test('hook：逐請求動態放行與阻擋', async (t: test.TestContext) =>
 			false,
 			'腳本應被 hook 阻擋',
 		);
+
+		t.assert.snapshot(hits);
 	});
 
 	console.log('[hook 動態放行/阻擋]', hits);
@@ -298,13 +300,19 @@ test('執行期註冊／取消註冊與多 hook 依序執行', async (t: test.Te
 		await page.goto(`${origin}/?v=2`);
 		t.assert.strictEqual(hits['/img.svg'], 1, '註冊後 hook 鏈依序執行並放行圖片');
 
+		t.assert.snapshot(hits);
+
 		/** 以回傳的取消註冊函式移除：回到靜態阻擋 */
 		unregisterAllow();
 		t.assert.strictEqual(blocking.unregister(allowImageHook), false, '經由函式取消後應回傳 false');
 
+		t.assert.snapshot(hits);
+
 		await page.goto(`${origin}/?v=3`);
 		t.assert.strictEqual(hits['/img.svg'], 1, '取消註冊後圖片零新增命中（回到靜態阻擋）');
 		t.assert.strictEqual(hits['/'], 3, '三次導航皆應完成');
+
+		t.assert.snapshot(hits);
 
 		unregisterNoop();
 	});
@@ -333,8 +341,12 @@ test('once：鈎子被呼叫過一次後自動移除', async (t: test.TestContex
 		t.assert.strictEqual(hookCalls, 1, 'once 鈎子應僅被呼叫一次');
 		t.assert.strictEqual(hits['/img.svg'], 0, '靜態圖片阻擋不受影響');
 
+		t.assert.snapshot(hits);
+
 		await page.goto(`${origin}/?v=2`);
 		t.assert.strictEqual(hookCalls, 1, '後續導航不應再呼叫 once 鈎子');
+
+		t.assert.snapshot(hits);
 
 		console.log('[once]', { hookCalls, ...hits });
 	});

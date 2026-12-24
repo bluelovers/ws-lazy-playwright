@@ -19,8 +19,12 @@ import {
  * - `blockNonImageResources`：其餘非圖片資源（腳本、樣式、字型、XHR …）一律中止
  * - `hook` 鏈：初始 hook 與執行期 `register` 之鈎子依序執行，首個給出判決者決定結果，
  *   皆無判決則沿用靜態預設
+ * - 放行以 `route.fallback()` 委派給其他已註冊的路由處理器（無其他處理器時繼續請求）、
+ *   封鎖以 `route.abort()` 終結，使本模組可作為外層閘門與 `resource-caching` 等路由模組串接
  *
- * 靜態開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過。
+ * 靜態開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過；
+ * 封鎖 `xhr` / `fetch` 會使 `bridge` 命令失效（fake API 為頁面發起的請求），
+ * 應掛載 `../bridge/protect` 的保護鈎子確保放行。
  * 接線模式與 `bridge` 模組一致（`install(context)` 幂等，重複呼叫不重複註冊）。
  */
 export class ResourceBlocking implements IResourceBlocking
@@ -166,7 +170,7 @@ export class ResourceBlocking implements IResourceBlocking
 
 			if (decision === EnumResourceBlockingDecision.allow)
 			{
-				await route.continue();
+				await route.fallback();
 				return;
 			}
 
@@ -179,7 +183,7 @@ export class ResourceBlocking implements IResourceBlocking
 
 		if (resourceType === EnumPlaywrightResourceType.Document)
 		{
-			await route.continue();
+			await route.fallback();
 			return;
 		}
 
@@ -191,7 +195,7 @@ export class ResourceBlocking implements IResourceBlocking
 			}
 			else
 			{
-				await route.continue();
+				await route.fallback();
 			}
 
 			return;
@@ -203,6 +207,6 @@ export class ResourceBlocking implements IResourceBlocking
 			return;
 		}
 
-		await route.continue();
+		await route.fallback();
 	}
 }
