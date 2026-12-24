@@ -7,6 +7,10 @@ import type {
 	IWenku8RecentUpdateRowBook,
 } from '../lib/types/wenku8-data-types';
 import { createE2EClient, sleep } from './test-helper/e2e';
+import { __TEST_CACHE } from './__root';
+import { join } from 'path';
+import { writeFileSync } from 'fs';
+import { EnumAutomationEngine } from '@lazy-playwright/shared-types';
 
 test('resolveWenku8Url：四種輸入形式正規化為同一絕對網址', (t: TestContext) =>
 {
@@ -35,7 +39,12 @@ test('matchWenku8Url：toplist / search / tags 模式判斷', (t: TestContext) =
 
 test('autoDispatch：依網址自動判斷並調用對應 API（實站）', async (t: TestContext) =>
 {
-	const client = await createE2EClient();
+	const client = await createE2EClient({
+		engine: EnumAutomationEngine.Camoufox,
+		launch: {
+			headless: false,
+		}
+	});
 
 	try
 	{
@@ -86,7 +95,18 @@ test('autoDispatch：依網址自動判斷並調用對應 API（實站）', asyn
 		});
 		t.assert.ok(chapterData.text.length > 0, '應解析出內文');
 
-		t.assert.snapshot(chapterData);
+		t.assert.snapshot({
+			...chapterData,
+			text: '<text>',
+		});
+
+		/*
+		 * 實驗 fileSnapshot 輸出結果
+		 * 從結果上來看 實際上 還是會把內容以 json 序列化
+		 * 導致不是輸出為普通具有分行的 txt
+		 */
+		t.assert.fileSnapshot(chapterData.text, join(__TEST_CACHE, 'auto-dispatch.test.ts.chapter.snap.txt'));
+		writeFileSync(join(__TEST_CACHE, 'auto-dispatch.test.ts.chapter.fs.txt'), chapterData.text);
 	}
 	finally
 	{
