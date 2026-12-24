@@ -40,10 +40,10 @@ test('matchWenku8Url：toplist / search / tags 模式判斷', (t: TestContext) =
 test('autoDispatch：依網址自動判斷並調用對應 API（實站）', async (t: TestContext) =>
 {
 	const client = await createE2EClient({
-		engine: EnumAutomationEngine.Camoufox,
-		launch: {
-			headless: false,
-		}
+		// engine: EnumAutomationEngine.Camoufox,
+		// launch: {
+		// 	headless: false,
+		// }
 	});
 
 	try
