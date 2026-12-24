@@ -1,8 +1,6 @@
 
 
 import { newCamoufox, newCamoufoxContext } from '@lazy-playwright/camoufox-npm';
-import { NewContext } from 'camoufox';
-import { firefox } from 'playwright';
 
 const url = 'https://www.npmjs.com/search?q=author%3Abluelovers'
 

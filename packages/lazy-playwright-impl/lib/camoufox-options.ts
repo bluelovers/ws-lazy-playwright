@@ -1,6 +1,6 @@
 
 import type { ICreateBrowserAutomationOptions } from './types/types';
-import type { ICamoufoxLaunchOptions } from '@lazy-playwright/browser-config/lib/firefox/camoufox-types';
+import type { ICamoufoxLaunchOptions } from '@lazy-playwright/camoufox-npm';
 
 /** Camoufox 支援的作業系統 (Operating System) */
 export enum EnumCamoufoxOs

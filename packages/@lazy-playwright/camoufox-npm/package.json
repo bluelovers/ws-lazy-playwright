@@ -47,10 +47,11 @@
     "build:microbundle": "ynpx microbundle --target node",
     "build:tsdx": "ynpx @bluelovers/tsdx build --target node --name index",
     "ci:install": "node --run ci:install:playwright",
-    "ci:install:playwright": "camoufox-js fetch",
+    "ci:install:playwright": "camoufox-js fetch & camoufox fetch & camoucat fetch",
     "ci:build": "echo ci:build",
     "preversion": "echo preversion && pnpm run test",
     "version": "echo version",
+    "prepare": "node --run ci:install:playwright",
     "prepublishOnly": "echo prepublishOnly",
     "publish": "echo publish",
     "postpublishOnly": "echo postpublishOnly",
@@ -59,12 +60,13 @@
     "tsc:showConfig": "ynpx get-current-tsconfig -p"
   },
   "dependencies": {
-    "camoufox": "^0.5.11",
+    "camoucat": "^0.5.12",
     "playwright-core": "<1.65 >=1.64.1",
     "ts-type": "^3.0.29",
     "tslib": ">=2.8.1"
   },
   "devDependencies": {
+    "camoufox": "^0.5.11",
     "playwright": "^1.66.1"
   },
   "publishConfig": {

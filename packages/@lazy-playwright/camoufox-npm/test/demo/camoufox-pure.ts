@@ -1,12 +1,11 @@
-
-import { Camoufox, launchOptions } from 'camoufox';
+import { handleCamoufoxLaunchOptions, newCamoufox } from '../..';
 import { firefox } from 'playwright-core';
 
 const url = 'https://www.npmjs.com/search?q=author%3Abluelovers'
 
 const main = async () =>
 {
-	const browser = await Camoufox({
+	const browser = await newCamoufox({
 		// custom camoufox options
 	});
 
@@ -25,7 +24,7 @@ const main2 = async () =>
 	// you might need to run `npx camoufox-js fetch` to download the browser after installing the package
 
 	const browser = await firefox.launch({
-		...await launchOptions({ /* Camoufox options */ }),
+		...await handleCamoufoxLaunchOptions({ /* Camoufox options */ }),
 		// other Playwright options, overriding the Camoufox options
 	});
 

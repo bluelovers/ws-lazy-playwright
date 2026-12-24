@@ -43,6 +43,8 @@ export const enum EnumAutomationEngine
 
 	/** Camoufox 引擎 */
 	Camoufox = 'camoufox',
+	/** 官方 Camoufox 已改名為 Camoucat 引擎 */
+	Camoucat = 'camoucat',
 	/** Firefox 瀏覽器 */
 	Firefox = 'firefox',
 
@@ -182,6 +184,7 @@ export function _handleBrowserKind(browserEngine: EnumAutomationEngine, channel?
 
 		case EnumAutomationEngine.Firefox:
 		case EnumAutomationEngine.Camoufox:
+		case EnumAutomationEngine.Camoucat:
 			browserKind = EnumAutomationEngine.Firefox;
 			break;
 

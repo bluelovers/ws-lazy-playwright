@@ -1,12 +1,11 @@
-import { launchOptions, Camoufox, NewContext } from 'camoufox';
 import { BrowserContext, BrowserContextOptions, type Browser, type LaunchOptions } from 'playwright';
 import type { ICamoufoxBrowserAutomationOptions, EnumCamoufoxOs } from './camoufox-options';
-import type { ICamoufoxLaunchOptions } from '@lazy-playwright/browser-config/lib/firefox/camoufox-types';
+import type { ICamoufoxLaunchOptions } from '@lazy-playwright/camoufox-npm';
 import { EnumAutomationEngine } from '@lazy-playwright/shared-types';
 import { getCamoufoxFirefoxUserPrefs } from '@lazy-playwright/browser-config/lib/firefox/firefox-prefs';
 import { PlaywrightBrowserAutomation } from './playwright-impl';
 import type { ILaunchOptions } from './types/types';
-import { ICamoufoxNewBrowserOptionsInput, newCamoufox, newCamoufoxContext } from '@lazy-playwright/camoufox-npm';
+import { handleCamoufoxLaunchOptions, ICamoufoxNewBrowserOptionsInput, newCamoufox, newCamoufoxContext } from '@lazy-playwright/camoufox-npm';
 
 /**
  * Camoufox 瀏覽器自動化實作
@@ -15,6 +14,8 @@ import { ICamoufoxNewBrowserOptionsInput, newCamoufox, newCamoufoxContext } from
  * 兩個鉤子 (Hook)，其餘生命週期 (Lifecycle) 與儲存邏輯沿用父類別。
  *
  * @see https://github.com/apify/camoufox-js
+ * @see https://github.com/CamouBrowser/camoucore/tree/main/typescript/camoucat
+ *
  */
 export class CamoufoxBrowserAutomation extends PlaywrightBrowserAutomation
 {
@@ -62,7 +63,7 @@ export class CamoufoxBrowserAutomation extends PlaywrightBrowserAutomation
 					...options.firefoxUserPrefs,
 				},
 			}
-			: await launchOptions({
+			: await handleCamoufoxLaunchOptions({
 				..._sharedOpts,
 				humanize: true,
 				geoip: true,

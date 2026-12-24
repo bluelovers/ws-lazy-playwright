@@ -1,6 +1,12 @@
 
 import { firefox } from 'playwright-core';
-import { Camoufox, NewBrowserOptions, NewContext, NewContextOptions } from 'camoufox';
+import {
+	Camoufox,
+	NewBrowserOptions,
+	NewContext,
+	NewContextOptions,
+	launchOptions,
+} from 'camoucat';
 import type { BrowserContextOptions, BrowserContext, Browser, LaunchOptions } from 'playwright';
 import type { ITSAnyOfUnion } from 'ts-type';
 /** 型別來源對齊 playwright-core@1.64，與下方版本相容性約束一致 */
@@ -13,6 +19,15 @@ export type ICamoufoxBrowserInput = Browser | Awaited<ReturnType<typeof Camoufox
 export type ICamoufoxNewBrowserOptionsInput = ITSAnyOfUnion<NewBrowserOptions | Omit<LaunchOptions, 'headless'>>;
 /** Context 建立選項：Camoufox 專屬 NewContextOptions 或 Playwright 的 BrowserContextOptions */
 export type ICamoufoxNewContextOptionsInput = ITSAnyOfUnion<NewContextOptions | BrowserContextOptions>;
+
+/**
+ * `camoucat` 的啟動選項型別
+ *
+ * 直接由依賴的函式簽章推導，避免在此重複定義一份會隨版本漂移的副本。
+ */
+export type ICamoufoxLaunchOptions = NonNullable<Parameters<typeof launchOptions>[0]>;
+
+export { launchOptions as handleCamoufoxLaunchOptions };
 
 /**
  * 啟動 Camoufox 瀏覽器並回傳 Playwright {@link Browser}
@@ -34,6 +49,7 @@ export type ICamoufoxNewContextOptionsInput = ITSAnyOfUnion<NewContextOptions | 
  *
  * @see https://www.npmjs.com/package/camoufox
  * @see https://www.npmjs.com/package/camoufox-js
+ * @see https://www.npmjs.com/package/camoucat
  */
 export async function newCamoufox(options?: ICamoufoxNewBrowserOptionsInput, usePlaywright?: boolean): Promise<Browser>
 {
