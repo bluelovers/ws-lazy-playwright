@@ -26,6 +26,7 @@ import type {
 } from './types';
 import type { ITSNullable } from 'ts-type';
 import { EnumLogLabel } from '../logger';
+import { AbstractContextModule } from '../core/route-module';
 import { IBrowserCtx, IBrowserCtxInput } from '@lazy-playwright/shared-types';
 
 /**
@@ -41,7 +42,7 @@ import { IBrowserCtx, IBrowserCtxInput } from '@lazy-playwright/shared-types';
  *
  * 其他路由模組（`resource-blocking` / `resource-caching`）可掛載 `./protect` 的保護鈎子，避免誤封鎖或緩存橋接請求。
  */
-export class PageBridge implements IBrowserBridge
+export class PageBridge extends AbstractContextModule implements IBrowserBridge
 {
 	readonly fakeApiBase: string;
 	readonly globalName: string;
@@ -53,14 +54,13 @@ export class PageBridge implements IBrowserBridge
 	protected readonly _host: IBridgeCommandHost;
 	protected readonly _commands = new Map<string, IBridgeCommandHandler>();
 
-	/** 以 Promise 記錄安裝狀態，避免兩個接線路徑重複註冊路由 */
-	protected readonly _installed = new WeakMap<BrowserContext, Promise<void>>();
-
 	/** 已接線 console 聽取器的分頁，避免重複掛載 */
 	protected readonly _consoleWiredPages = new WeakSet<Page>();
 
 	constructor(host: IBridgeCommandHost, options: IBridgeOptions = {})
 	{
+		super();
+
 		this._host = host;
 		this.fakeApiBase = (options.fakeApiBase ?? DEFAULT_FAKE_API_BASE).replace(/\/+$/, '');
 		this.globalName = options.globalName ?? DEFAULT_BRIDGE_GLOBAL_NAME;
@@ -113,17 +113,10 @@ export class PageBridge implements IBrowserBridge
 		return this._commands.delete(name);
 	}
 
-	install(context: BrowserContext): Promise<void>
+	/** 橋接恒為啟用（無停用狀態） */
+	get enabled(): boolean
 	{
-		let pending = this._installed.get(context);
-
-		if (!pending)
-		{
-			pending = this._install(context);
-			this._installed.set(context, pending);
-		}
-
-		return pending;
+		return true;
 	}
 
 	protected async _install(context: BrowserContext): Promise<void>

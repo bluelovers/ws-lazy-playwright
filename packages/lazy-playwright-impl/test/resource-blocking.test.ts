@@ -2,12 +2,11 @@
 import { after, before, test, type TestContext } from 'node:test';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { BrowserContext, Page } from 'playwright';
-import { EnumAutomationEngine, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
-import { createBrowserAutomation } from '#/lib/index';
+import type { Page } from 'playwright';
+import { EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
 import { ResourceBlocking } from '#/lib/resource-blocking/index';
 import { EnumResourceBlockingDecision, type IResourceBlockingHook } from '#/lib/resource-blocking/types';
-import { __TEST_TEMP_STORAGE } from './__root';
+import { withBrowserScenario } from './test-helper/browser-scenario';
 
 /** 伺服器端命中次數 (Server Hits)：命中即代表請求確實送達 */
 const hits: Record<string, number> = {};
@@ -54,40 +53,17 @@ after(async () =>
 	await new Promise(resolve => server.close(resolve));
 });
 
-/** 以指定封鎖鈎子開頁執行場景；場景結束後必定關閉瀏覽器 */
+/** 以指定封鎖鈎子開頁執行場景；清理與關閉由共用場景負責 */
 async function _withBlockingPage(hook: IResourceBlockingHook, fn: (page: Page) => Promise<void>): Promise<void>
 {
-	const automation = await createBrowserAutomation({
-		engine: EnumAutomationEngine.Playwright,
-		launch: { headless: true },
-		storage: { fileStorageOptions: { baseDir: __TEST_TEMP_STORAGE } },
-	});
+	const blocking = new ResourceBlocking({ hook });
 
-	/** 主 context；於 try 內建立，收尾時先解除路由再關閉瀏覽器 */
-	let context: BrowserContext | undefined;
-
-	try
+	await withBrowserScenario(async ({ context, page }) =>
 	{
-		context = await automation.newContext();
-
-		const blocking = new ResourceBlocking({ hook });
-
 		await blocking.install(context);
 
-		const page = await automation.newPage();
-
 		await fn(page);
-	}
-	finally
-	{
-		/** 忽略仍在執行中的路由回呼錯誤：關閉瀏覽器會使在途請求失效 */
-		if (context)
-		{
-			await context.unrouteAll({ behavior: 'ignoreErrors' });
-		}
-
-		await automation.close();
-	}
+	});
 }
 
 test('放行：單獨使用時 fallback 無後續處理器，請求仍送達伺服器', async (t: TestContext) =>

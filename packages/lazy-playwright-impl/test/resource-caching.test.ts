@@ -2,11 +2,9 @@
 import { before, test, type TestContext } from 'node:test';
 import { readdir, rm } from 'node:fs/promises';
 import path from 'upath2';
-import type { BrowserContext, Page } from 'playwright';
-import { EnumAutomationEngine, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
-import { createBrowserAutomation } from '#/lib/index';
+import type { Page } from 'playwright';
+import { EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
 import { DEFAULT_FAKE_API_BASE } from '#/lib/bridge/const';
-import { buildBridgeUrl } from '#/lib/bridge/protocol';
 import { createBridgeBlockingProtectHook, createBridgeCachingProtectHook } from '#/lib/bridge/protect';
 import { ResourceCaching } from '#/lib/resource-caching/index';
 import { ResourceBlocking } from '#/lib/resource-blocking/index';
@@ -18,7 +16,8 @@ import {
 	type IResourceCachingHook,
 	type IResourceCachingOptions,
 } from '#/lib/resource-caching/types';
-import { __TEST_TEMP, __TEST_TEMP_STORAGE } from './__root';
+import { fetchBridgeCommand, withBrowserScenario } from './test-helper/browser-scenario';
+import { __TEST_TEMP } from './__root';
 
 /** 基準站台 (Baseline Targets)：以真實網域驗證寫入、命中與基礎網域分類 */
 const GOOGLE_URL = 'https://www.google.com/';
@@ -106,6 +105,12 @@ function _sumCacheTrackCount(counts: Map<string, number>, predicate?: (url: stri
 	return total;
 }
 
+/** 加總指定主機的追蹤計數 (Sum Cache Track Host Count) */
+function _sumCacheTrackHostCount(counts: Map<string, number>, host: string): number
+{
+	return _sumCacheTrackCount(counts, url => new URL(url).hostname === host);
+}
+
 /**
  * 建立代表性放行鈎子 (Representative Allow Hook)
  *
@@ -178,22 +183,10 @@ function _createCacheTrackAdapter(rootDir: string): ITrackedCacheAdapter
 	return tracked;
 }
 
-/** 建立測試用自動化實例：headless、阻擋 Service Worker、儲存指向測試臨時目錄 */
-function _createTestAutomation()
-{
-	return createBrowserAutomation({
-		engine: EnumAutomationEngine.Playwright,
-		launch: { headless: true },
-		/** 阻擋 Service Worker：確保所有請求皆經由路由攔截 */
-		context: { serviceWorkers: 'block' },
-		storage: { fileStorageOptions: { baseDir: __TEST_TEMP_STORAGE } },
-	});
-}
-
 /**
  * 以全新瀏覽器執行資源緩存場景 (Run Resource Caching Scenario)
  *
- * 每次皆建立獨立瀏覽器與追蹤，場景結束後必定關閉。
+ * 每次皆建立獨立追蹤；清理與關閉由共用場景負責。
  */
 async function _withCachingPage(
 	options: Omit<IResourceCachingOptions, 'adapter'>,
@@ -205,34 +198,14 @@ async function _withCachingPage(
 	/** 封鎖外層閘門：每種資源僅放行少數代表性請求，其餘中止以壓低網路量 */
 	const blocking = new ResourceBlocking({ hook: _createRepresentativeAllowHook() });
 
-	const automation = await _createTestAutomation();
-
-	/** 主 context；於 try 內建立，收尾時先解除路由再關閉瀏覽器 */
-	let context: BrowserContext | undefined;
-
-	try
+	await withBrowserScenario(async ({ context, page }) =>
 	{
-		/** `newPage` 依賴已存在的主 context；`newContext` 內含自動啟動瀏覽器 */
-		context = await automation.newContext();
-
 		/** 先接線快取、後接線封鎖：後註冊者先執行，封鎖作為外層閘門，放行者再交由快取處理 */
 		await caching.install(context);
 		await blocking.install(context);
 
-		const page = await automation.newPage();
-
 		await fn({ page, caching, cacheTrack });
-	}
-	finally
-	{
-		/** 忽略仍在執行中的路由回呼錯誤：關閉瀏覽器會使在途請求的 fetch 失效 */
-		if (context)
-		{
-			await context.unrouteAll({ behavior: 'ignoreErrors' });
-		}
-
-		await automation.close();
-	}
+	});
 }
 
 before(async () =>
@@ -266,14 +239,8 @@ test('基準：google 與 github 載入後寫入緩存，並以基礎網域分�
 		t.assert.ok(githubEntries.some(name => name.endsWith('.body')), `${githubHost} 應含本體檔`);
 
 		/** 兩站台的文件回應皆應完成寫入 */
-		t.assert.ok(
-			_sumCacheTrackCount(cacheTrack.sets, url => new URL(url).hostname === googleHost) >= 1,
-			'google 應至少寫入一筆條目',
-		);
-		t.assert.ok(
-			_sumCacheTrackCount(cacheTrack.sets, url => new URL(url).hostname === githubHost) >= 1,
-			'github 應至少寫入一筆條目',
-		);
+		t.assert.ok(_sumCacheTrackHostCount(cacheTrack.sets, googleHost) >= 1, 'google 應至少寫入一筆條目');
+		t.assert.ok(_sumCacheTrackHostCount(cacheTrack.sets, githubHost) >= 1, 'github 應至少寫入一筆條目');
 
 		/** 封鎖生效時僅放行代表性資源，寫入量應遠低於未封鎖的全量載入（兩站首頁約 100+ 筆） */
 		t.assert.ok(
@@ -385,28 +352,16 @@ test('同時啟用：封鎖 + 快取 + 橋接並存，橋接命令正常回應�
 	await _withCachingPage({}, async ({ page, cacheTrack }) =>
 	{
 		const bridgeHost = new URL(DEFAULT_FAKE_API_BASE).hostname;
-		const bridgeUrl = buildBridgeUrl(DEFAULT_FAKE_API_BASE, { cmd: 'echo', args: ['hello'] });
 
 		/** 橋接請求由頁面 fetch 發起：封鎖放行 → 快取無實際來源即委派 → 橋接回應 */
-		const response = await page.evaluate(async (url) =>
-		{
-			const res = await fetch(url);
-			return await res.json() as { ok: boolean; result?: { message?: string } | null };
-		}, bridgeUrl);
+		const response = await fetchBridgeCommand(page, DEFAULT_FAKE_API_BASE, 'echo', ['hello']);
 
 		t.assert.strictEqual(response.ok, true, '橋接命令應由橋接處理器回應');
-		t.assert.strictEqual(response.result?.message, 'hello', 'echo 應回傳參數訊息');
+		t.assert.strictEqual((response.result as { message?: string } | null)?.message, 'hello', 'echo 應回傳參數訊息');
 
 		/** 快取先參與判定；`.test` 網域取得失敗即委派，橋接回應不得進入緩存 */
-		t.assert.ok(
-			_sumCacheTrackCount(cacheTrack.gets, url => url.includes(bridgeHost)) >= 1,
-			'快取應先參與橋接請求的判定',
-		);
-		t.assert.strictEqual(
-			_sumCacheTrackCount(cacheTrack.sets, url => url.includes(bridgeHost)),
-			0,
-			'橋接回應不應寫入緩存',
-		);
+		t.assert.ok(_sumCacheTrackHostCount(cacheTrack.gets, bridgeHost) >= 1, '快取應先參與橋接請求的判定');
+		t.assert.strictEqual(_sumCacheTrackHostCount(cacheTrack.sets, bridgeHost), 0, '橋接回應不應寫入緩存');
 
 		console.log('[同時啟用]', { ok: response.ok, bridgeHost });
 	});
@@ -415,15 +370,9 @@ test('同時啟用：封鎖 + 快取 + 橋接並存，橋接命令正常回應�
 test('保護鈎子：封鎖誤傷與緩存意外皆被排除，橋接命令安全回應', async (t: TestContext) =>
 {
 	const { adapter, cacheTrack } = _createCacheTrackAdapter(CACHE_ROOT);
-	const automation = await _createTestAutomation();
 
-	/** 主 context；於 try 內建立，收尾時先解除路由再關閉瀏覽器 */
-	let context: BrowserContext | undefined;
-
-	try
+	await withBrowserScenario(async ({ automation, context, page }) =>
 	{
-		context = await automation.newContext();
-
 		const fakeApiBase = automation.bridge.fakeApiBase;
 		const bridgeHost = new URL(fakeApiBase).hostname;
 
@@ -447,41 +396,15 @@ test('保護鈎子：封鎖誤傷與緩存意外皆被排除，橋接命令安�
 		await caching.install(context);
 		await blocking.install(context);
 
-		const page = await automation.newPage();
-
-		const bridgeUrl = buildBridgeUrl(fakeApiBase, { cmd: 'echo', args: ['hello'] });
-
-		const response = await page.evaluate(async (url) =>
-		{
-			const res = await fetch(url);
-			return await res.json() as { ok: boolean; result?: { message?: string } | null };
-		}, bridgeUrl);
+		const response = await fetchBridgeCommand(page, fakeApiBase, 'echo', ['hello']);
 
 		t.assert.strictEqual(response.ok, true, '保護鈎子優先，橋接命令應正常回應');
-		t.assert.strictEqual(response.result?.message, 'hello', 'echo 應回傳參數訊息');
+		t.assert.strictEqual((response.result as { message?: string } | null)?.message, 'hello', 'echo 應回傳參數訊息');
 
 		/** 快取保護：bypass 跳過讀取、store:false 跳過寫入 — 橋接請求完全不接觸緩存 */
-		t.assert.strictEqual(
-			_sumCacheTrackCount(cacheTrack.gets, url => url.includes(bridgeHost)),
-			0,
-			'保護鈎子應跳過緩存讀取',
-		);
-		t.assert.strictEqual(
-			_sumCacheTrackCount(cacheTrack.sets, url => url.includes(bridgeHost)),
-			0,
-			'橋接回應不應寫入緩存',
-		);
+		t.assert.strictEqual(_sumCacheTrackHostCount(cacheTrack.gets, bridgeHost), 0, '保護鈎子應跳過緩存讀取');
+		t.assert.strictEqual(_sumCacheTrackHostCount(cacheTrack.sets, bridgeHost), 0, '橋接回應不應寫入緩存');
 
 		console.log('[保護鈎子]', { ok: response.ok, bridgeHost });
-	}
-	finally
-	{
-		/** 忽略仍在執行中的路由回呼錯誤：關閉瀏覽器會使在途請求失效 */
-		if (context)
-		{
-			await context.unrouteAll({ behavior: 'ignoreErrors' });
-		}
-
-		await automation.close();
-	}
+	});
 });

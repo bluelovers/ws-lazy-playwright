@@ -1,12 +1,12 @@
 import type { BrowserContext, Route } from 'playwright';
 import { EnumHttpMethod, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
+import { AbstractRouteModule, type IRouteRequestInfo } from '../core/route-module';
 import {
 	EnumResourceBlockingDecision,
 	type IResourceBlocking,
 	type IResourceBlockingHook,
+	type IResourceBlockingHookResult,
 	type IResourceBlockingOptions,
-	type IResourceBlockingRegisterOptions,
-	type IResourceBlockingRequestInfo,
 } from './types';
 
 /**
@@ -25,9 +25,9 @@ import {
  * 靜態開關可同時啟用；停用腳本可能使 CF 挑戰無法自然通過；
  * 封鎖 `xhr` / `fetch` 會使 `bridge` 命令失效（fake API 為頁面發起的請求），
  * 應掛載 `../bridge/protect` 的保護鈎子確保放行。
- * 接線模式與 `bridge` 模組一致（`install(context)` 幂等，重複呼叫不重複註冊）。
+ * 接線與鈎子鏈由 `AbstractRouteModule` 統一提供（`install(context)` 幂等，重複呼叫不重複註冊）。
  */
-export class ResourceBlocking implements IResourceBlocking
+export class ResourceBlocking extends AbstractRouteModule<IResourceBlockingHookResult> implements IResourceBlocking
 {
 	readonly blockNonImageResources: boolean;
 	readonly blockImages: boolean;
@@ -35,106 +35,24 @@ export class ResourceBlocking implements IResourceBlocking
 	/** 初始 hook（建構時提供，執行期鈎子鏈之首） */
 	readonly hook?: IResourceBlockingHook;
 
-	/** 執行期註冊之鈎子 (Runtime Hooks)；依註冊序執行 */
-	protected readonly _runtimeHooks: IResourceBlockingHook[] = [];
-
-	/** 標記為 `once` 之鈎子；被呼叫過一次後自動移除 */
-	protected readonly _onceHooks = new WeakSet<IResourceBlockingHook>();
-
-	/** 已接線的 context；供後續 `register` 補掛路由 */
-	protected readonly _contexts = new Set<BrowserContext>();
-
-	/** 以 Promise 記錄安裝狀態，避免重複註冊路由 */
-	protected readonly _installed = new WeakMap<BrowserContext, Promise<void>>();
-
 	constructor(options: IResourceBlockingOptions = {})
 	{
+		super();
+
 		this.blockNonImageResources = options.blockNonImageResources ?? false;
 		this.blockImages = options.blockImages ?? false;
 		this.hook = options.hook;
 
+		/** 初始 hook 納入執行期鈎子鏈之首 */
 		if (options.hook)
 		{
-			this._runtimeHooks.push(options.hook);
+			this.register(options.hook);
 		}
 	}
 
 	get enabled(): boolean
 	{
-		return this.blockNonImageResources || this.blockImages || this._runtimeHooks.length > 0;
-	}
-
-	install(context: BrowserContext): Promise<void>
-	{
-		this._contexts.add(context);
-
-		return this._ensureInstalled(context);
-	}
-
-	/**
-	 * 執行期註冊鈎子 (Register Hook)
-	 *
-	 * 回傳取消註冊函式，呼叫後即移除該鈎子；重複註冊同一函式會被忽略。
-	 */
-	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): () => void
-	{
-		if (!this._runtimeHooks.includes(hook))
-		{
-			this._runtimeHooks.push(hook);
-
-			/** `once` 標記以本次註冊為準（重註冊未指定時解除舊標記） */
-			if (options?.once)
-			{
-				this._onceHooks.add(hook);
-			}
-			else
-			{
-				this._onceHooks.delete(hook);
-			}
-
-			/** 初始完全未啟用時 `install` 為 no-op：註冊後補掛已接線的 context */
-			for (const context of this._contexts)
-			{
-				void this._ensureInstalled(context);
-			}
-		}
-
-		return () =>
-		{
-			this.unregister(hook);
-		};
-	}
-
-	unregister(hook: IResourceBlockingHook): boolean
-	{
-		const index = this._runtimeHooks.indexOf(hook);
-
-		if (index === -1)
-		{
-			return false;
-		}
-
-		this._runtimeHooks.splice(index, 1);
-
-		return true;
-	}
-
-	protected _ensureInstalled(context: BrowserContext): Promise<void>
-	{
-		if (!this.enabled)
-		{
-			return Promise.resolve();
-		}
-
-		let pending = this._installed.get(context);
-
-		if (!pending)
-		{
-			pending = this._install(context);
-			this._installed.set(context, pending);
-		}
-
-		return pending;
+		return this.blockNonImageResources || this.blockImages || this._hooks.length > 0;
 	}
 
 	protected async _install(context: BrowserContext): Promise<void>
@@ -147,7 +65,7 @@ export class ResourceBlocking implements IResourceBlocking
 		const request = route.request();
 		const resourceType = request.resourceType() as EnumPlaywrightResourceType;
 
-		const info: IResourceBlockingRequestInfo = {
+		const info: IRouteRequestInfo = {
 			url: request.url(),
 			resourceType,
 			method: request.method() as EnumHttpMethod,
@@ -156,15 +74,11 @@ export class ResourceBlocking implements IResourceBlocking
 		};
 
 		/** 鈎子鏈依序執行：首個給出判決者決定結果，皆無判決則沿用靜態預設（快照迭代，容忍執行中增刪） */
-		for (const hook of [...this._runtimeHooks])
+		for (const hook of this._hookSnapshot())
 		{
 			const result = await hook(info);
 
-			/** `once`：被呼叫過一次後自動移除（不論是否給出判決） */
-			if (this._onceHooks.has(hook))
-			{
-				this.unregister(hook);
-			}
+			this._settleHook(hook);
 
 			const decision = result?.decision;
 

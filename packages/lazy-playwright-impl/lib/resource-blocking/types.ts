@@ -1,11 +1,6 @@
-import { EnumHttpMethod, EnumPlaywrightResourceType } from '@lazy-playwright/shared-types';
-import type { BrowserContext, Request, Route } from 'playwright';
-import type {
-	ITSPickRequiredAndPartialOther,
-	ITSPickPartialAndRequiredOther,
-	ITSTypeAndStringLiteral,
-	ITSResolvable
-} from 'ts-type';
+import type { BrowserContext } from 'playwright';
+import type { ITSPickPartialAndRequiredOther } from 'ts-type';
+import type { IRouteHook, IRouteRegisterOptions } from '../core/route-module';
 
 /** 資源載入控制的動態判決 (Resource Blocking Decision)：放行或阻擋 */
 export enum EnumResourceBlockingDecision
@@ -14,21 +9,6 @@ export enum EnumResourceBlockingDecision
 	allow = 'allow',
 	/** 阻擋（覆寫靜態放行） */
 	block = 'block',
-}
-
-/** 動態判決鈎子收到的請求資訊 (Resource Blocking Request Info) */
-export interface IResourceBlockingRequestInfo
-{
-	/** 請求 URL */
-	url: string;
-	/** 資源類型 (Resource Type) */
-	resourceType: EnumPlaywrightResourceType;
-	/** HTTP 方法 */
-	method: EnumHttpMethod;
-	/** 原始請求；供進階判斷 */
-	request: Request;
-	/** 原始路由；供進階控制 */
-	route: Route;
 }
 
 /** 鈎子回傳 (Resource Blocking Hook Result)：攜帶判決的物件 */
@@ -44,9 +24,7 @@ export interface IResourceBlockingHookResult
  * 逐請求判決：{@link EnumResourceBlockingDecision.allow} / {@link EnumResourceBlockingDecision.block}
  * 覆寫靜態開關；回傳無判決之物件或 `undefined` 時交由後續鈎子，全部無判決則沿用靜態預設；可為非同步。
  */
-export type IResourceBlockingHook = (
-	info: IResourceBlockingRequestInfo,
-) => ITSResolvable<IResourceBlockingHookResult | undefined>;
+export type IResourceBlockingHook = IRouteHook<IResourceBlockingHookResult>;
 
 /** 資源載入控制選項 (Resource Blocking Options) */
 export interface IResourceBlockingOptions
@@ -74,16 +52,6 @@ export interface IResourceBlockingOptions
 	hook?: IResourceBlockingHook;
 }
 
-/** 註冊選項 (Register Options) */
-export interface IResourceBlockingRegisterOptions
-{
-	/**
-	 * 僅執行一次 (Once)：鈎子被呼叫過一次後自動取消註冊
-	 * （不論是否給出判決，同 EventEmitter `once` 語意）
-	 */
-	once?: boolean;
-}
-
 /** 資源載入控制介面：於 context 級攔截資源 (Resource Blocking) */
 export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOther<IResourceBlockingOptions, 'hook'>>
 {
@@ -94,7 +62,7 @@ export interface IResourceBlocking extends Readonly<ITSPickPartialAndRequiredOth
 	install(context: BrowserContext): Promise<void>;
 
 	/** 執行期註冊鈎子 (Register Hook)；依註冊序排於初始 hook 之後，重複註冊同一函式會被忽略，`once` 於呼叫過一次後自動移除 */
-	register(hook: IResourceBlockingHook, options?: IResourceBlockingRegisterOptions): () => void;
+	register(hook: IResourceBlockingHook, options?: IRouteRegisterOptions): () => void;
 	/** 執行期取消註冊指定鈎子 (Unregister Hook)；回傳是否移除成功 */
 	unregister(hook: IResourceBlockingHook): boolean;
 }
